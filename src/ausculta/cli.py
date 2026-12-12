@@ -1,0 +1,107 @@
+"""Command line: `ausculta run`, `ausculta redo`, `ausculta voice`, `ausculta usage`."""
+
+from __future__ import annotations
+
+import json
+import logging
+from collections import defaultdict
+from datetime import date
+from pathlib import Path
+
+import typer
+
+from . import pipeline
+from .config import DATA_DIR, load_podcast, load_profile
+
+app = typer.Typer(add_completion=False, help="Personal daily podcast from new arXiv papers.")
+
+
+def _setup_logging(verbose: bool) -> None:
+    logging.basicConfig(level=logging.INFO if verbose else logging.WARNING,
+                        format="%(levelname)s %(name)s: %(message)s")
+
+
+@app.command()
+def run(
+    episode: str = typer.Option(None, help="Episode id (default: today's date, YYYY-MM-DD)."),
+    until: str = typer.Option("assemble", help=f"Stop after this stage: {', '.join(pipeline.STAGES)}."),
+    mode: str = typer.Option(None, help="Override fetch mode: auto | rss | api."),
+    lookback: int = typer.Option(None, help="Override API lookback in days."),
+    verbose: bool = typer.Option(False, "--verbose", "-v"),
+):
+    """Run the pipeline (stages already done for this episode are skipped)."""
+    _setup_logging(verbose)
+    if until not in pipeline.STAGES:
+        raise typer.BadParameter(f"--until must be one of {pipeline.STAGES}")
+    profile, cfg = load_profile(), load_podcast()
+    if mode:
+        cfg.fetch.mode = mode
+    if lookback:
+        cfg.fetch.lookback_days = lookback
+    ep = pipeline.run(profile, cfg, episode, until=until, say=typer.echo)
+    typer.echo(f"\nDone → {ep}")
+
+
+@app.command()
+def redo(
+    stage: str = typer.Argument(..., help=f"First stage to redo: {', '.join(pipeline.STAGES)}."),
+    episode: str = typer.Option(None, help="Episode id (default: today)."),
+    verbose: bool = typer.Option(False, "--verbose", "-v"),
+):
+    """Delete the outputs of STAGE and every later stage, then run again."""
+    _setup_logging(verbose)
+    if stage not in pipeline.STAGES:
+        raise typer.BadParameter(f"stage must be one of {pipeline.STAGES}")
+    episode = episode or date.today().isoformat()
+    pipeline.clear_from(DATA_DIR / "episodes" / episode, stage)
+    ep = pipeline.run(load_profile(), load_podcast(), episode, say=typer.echo)
+    typer.echo(f"\nDone → {ep}")
+
+
+@app.command()
+def voice(
+    text: str = typer.Argument("Welcome back. Today we have three papers, and the first one "
+                               "is about diffusion models for protein backbones."),
+    speed: float = typer.Option(None, help="Override tts.speed."),
+    out: Path = typer.Option(DATA_DIR / "voice_test", help="Output folder."),
+):
+    """Synthesize a sample with each host's voice, to tune voices and speed."""
+    import soundfile as sf
+
+    from .tts import kokoro_tts
+
+    cfg = load_podcast()
+    if speed:
+        cfg.tts.speed = speed
+    out.mkdir(parents=True, exist_ok=True)
+    lex = kokoro_tts.load_lexicon()
+    for host in cfg.script.hosts:
+        audio = kokoro_tts.synth(kokoro_tts.apply_lexicon(text, lex), host.voice, cfg.tts)
+        path = out / f"{host.name}_{host.voice}_{cfg.tts.speed}.wav"
+        sf.write(path, audio, cfg.tts.sample_rate)
+        typer.echo(f"{path}  ({len(audio) / cfg.tts.sample_rate:.1f}s)")
+
+
+@app.command()
+def usage():
+    """Summarise Claude usage logged in data/usage.jsonl."""
+    log = DATA_DIR / "usage.jsonl"
+    if not log.exists():
+        typer.echo("No usage logged yet.")
+        return
+    tot = defaultdict(lambda: defaultdict(float))
+    for line in log.read_text().splitlines():
+        e = json.loads(line)
+        t = tot[f"{e['label']} ({e['model']}, {e['effort']})"]
+        t["calls"] += 1
+        for k in ("input_tokens", "output_tokens", "thinking_tokens"):
+            t[k] += e.get(k) or 0
+        t["api_equivalent_usd"] += e.get("api_equivalent_usd") or 0
+    for name, t in tot.items():
+        typer.echo(f"{name}: {int(t['calls'])} calls, {int(t['input_tokens']):,} in, "
+                   f"{int(t['output_tokens']):,} out ({int(t['thinking_tokens']):,} thinking), "
+                   f"≈${t['api_equivalent_usd']:.2f} at API prices (not billed on a subscription)")
+
+
+if __name__ == "__main__":
+    app()

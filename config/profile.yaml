@@ -1,0 +1,38 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Your research profile — the single most important input of ausculta.
+# It drives (1) the local embedding filter and (2) the LLM reranking.
+# Everything below is a PLACEHOLDER: replace it with your own content.
+# ─────────────────────────────────────────────────────────────────────────────
+
+# Who you are and what you care about, in plain words (a few sentences).
+# The reranker reads this verbatim, so be specific: methods, systems, questions.
+interests: |
+  PLACEHOLDER — I am a PhD student in applied mathematics and machine learning
+  working on molecular biology. I am interested in machine learning for
+  protein structure and function, generative models for molecules, and
+  probabilistic methods for single-cell and spatial omics data.
+
+# arXiv categories to follow (https://arxiv.org/category_taxonomy).
+categories:
+  - q-bio.BM    # Biomolecules
+  - q-bio.QM    # Quantitative Methods
+  - q-bio.GN    # Genomics
+  - cs.LG       # Machine Learning (large: ~hundreds/day, the filter handles it)
+  - stat.ML     # Machine Learning (statistics)
+
+# 10–30 papers that represent your research best (yours, or ones you love).
+# Use arXiv ids (e.g. "2106.15214"). Their abstracts are fetched automatically
+# and embedded to build your profile vector.
+key_papers:
+  - "2203.17003"  # PLACEHOLDER example (equivariant diffusion for 3D molecules)
+  - "2302.02277"  # PLACEHOLDER example (SE(3) diffusion for protein backbones)
+
+# Optional: papers whose title/abstract contains these words get a boost…
+boost_keywords:
+  - protein
+  - single-cell
+# …or are dropped entirely.
+block_keywords: []
+
+# Optional: authors you always want to hear about (substring match).
+follow_authors: []

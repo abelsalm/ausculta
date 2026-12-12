@@ -1,0 +1,19 @@
+# Generated data: database, caches, episodes
+data/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+build/
+dist/
+
+# Environments and secrets
+.env
+.venv/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
