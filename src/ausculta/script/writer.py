@@ -192,17 +192,17 @@ def write_script(profile: Profile, papers: list[tuple[Paper, Pick, str, str, lis
                 seg = _write_segment(profile, paper, pick, a_text, a_method, k, n, prev,
                                      a_words, cfg, model=a_model, tag=tag, anchors=anchors)
                 if tag:
-                    say(f"[script] {paper.id}: succeeded with attempt '{tag[1:]}'")
+                    say(f"[script] paper {i}/{n}: succeeded with attempt '{tag[1:]}'")
                 break
             except RefusalError:
-                say(f"[script] {paper.id}: refused by the safety classifier"
+                say(f"[script] paper {i}/{n}: refused by the safety classifier"
                     + (f" (attempt '{tag[1:]}')" if tag else ""))
         if seg is None:
-            say(f"[script] {paper.id}: every attempt refused; skipping this paper")
+            say(f"[script] paper {i}/{n}: every attempt refused; skipping this paper")
             skipped.append(pick)
             continue
         segments.append(seg)
-        say(f"[script] segment {i}/{n} ({paper.label}): {_words(seg.turns)} words")
+        say(f"[script] segment {i}/{n}: {_words(seg.turns)} words")
     if not segments:
         raise LLMError("every paper was refused; no script")
 

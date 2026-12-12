@@ -1,0 +1,145 @@
+# Daily episode on GitHub's free Linux runner.
+#
+# Secrets (repo → Settings → Secrets and variables → Actions):
+#   CLAUDE_CODE_OAUTH_TOKEN  from `claude setup-token` (your Claude subscription)
+#   ZOTERO_API_KEY           read-only key from zotero.org/settings/keys
+#   ZOTERO_USER_ID           your Zotero user id (same page)
+#   NTFY_TOPIC               ntfy.sh topic your phone is subscribed to (optional)
+#
+# Logs are public on a public repo, so the pipeline runs with --quiet (no paper
+# titles, no Zotero matches). The episode is uploaded as a workflow artifact.
+
+name: daily episode
+
+on:
+  # Daily schedule: switched on once the manual test runs pass.
+  # schedule:
+  #   - cron: "30 4 * * *"   # 04:30 UTC = 05:30 Paris (06:30 in summer)
+  workflow_dispatch:
+    inputs:
+      episode:
+        description: "Episode id (default: today's date, UTC)"
+        required: false
+        default: ""
+      until:
+        description: "Stop after this stage"
+        type: choice
+        default: assemble
+        options: [fetch, filter, rerank, fulltext, anchor, script, tts, assemble]
+      notify:
+        description: "Send the phone notification"
+        type: boolean
+        default: true
+
+concurrency:
+  group: ausculta-daily
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  episode:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      EPISODE: ${{ inputs.episode }}
+      UNTIL: ${{ inputs.until || 'assemble' }}
+      NOTIFY: ${{ github.event_name == 'schedule' || inputs.notify }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      HF_HUB_DISABLE_PROGRESS_BARS: "1"
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Episode id
+        run: echo "EPISODE=${EPISODE:-$(date -u +%F)}" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: System packages (espeak-ng, ffmpeg)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq espeak-ng ffmpeg > /dev/null
+
+      - name: Python packages (CPU torch first)
+        run: |
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q -e .
+
+      - name: Claude Code
+        run: npm install -g --silent @anthropic-ai/claude-code
+
+      - name: Restore models (SPECTER, Kokoro)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-models-v1
+
+      - name: Restore state (featured papers, embedding cache, key papers, Zotero snapshot)
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            data/ausculta.sqlite
+            data/key_papers.json
+            data/zotero_library.json
+            data/usage.jsonl
+          key: state-${{ github.run_id }}
+          restore-keys: state-
+
+      - name: Run ausculta
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ZOTERO_API_KEY: ${{ secrets.ZOTERO_API_KEY }}
+          ZOTERO_USER_ID: ${{ secrets.ZOTERO_USER_ID }}
+        run: ausculta run --quiet --episode "$EPISODE" --until "$UNTIL"
+
+      - name: Save state
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            data/ausculta.sqlite
+            data/key_papers.json
+            data/zotero_library.json
+            data/usage.jsonl
+          key: state-${{ github.run_id }}
+
+      - name: Upload episode
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ausculta-${{ env.EPISODE }}
+          path: |
+            data/episodes/${{ env.EPISODE }}/episode.mp3
+            data/episodes/${{ env.EPISODE }}/script.md
+            data/episodes/${{ env.EPISODE }}/top10.md
+            data/episodes/${{ env.EPISODE }}/episode.json
+            data/episodes/${{ env.EPISODE }}/chapters.json
+          if-no-files-found: ignore
+
+      - name: Notify phone
+        if: always() && env.NOTIFY == 'true'
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          [ -n "$NTFY_TOPIC" ] || exit 0
+          dir="data/episodes/$EPISODE"
+          if [ "$JOB_STATUS" != "success" ]; then
+            title="ausculta failed"; msg="The $EPISODE run failed. Tap to see the logs."; tags="warning"
+          elif [ -f "$dir/episode.mp3" ]; then
+            title="New episode ($EPISODE)"
+            msg=$(python -c "import json; d=json.load(open('$dir/episode.json')); print(f\"{d['title']} — {d['duration_s']/60:.0f} min. Tap, then download the artifact.\")")
+            tags="headphones"
+          elif [ "$UNTIL" != "assemble" ]; then
+            title="ausculta test run ($UNTIL)"; msg="Stopped after '$UNTIL' as asked."; tags="test_tube"
+          else
+            title="No episode today"; msg="Nothing worth an episode on $EPISODE."; tags="zzz"
+          fi
+          curl -s -o /dev/null -H "Title: $title" -H "Tags: $tags" -H "Click: $RUN_URL" \
+            -d "$msg" "https://ntfy.sh/$NTFY_TOPIC"

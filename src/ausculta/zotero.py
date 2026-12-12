@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 import shutil
 import sqlite3
@@ -58,11 +59,18 @@ def _norm_title(t: str) -> str:
 
 # ── Library access ───────────────────────────────────────────────────────────
 
-def load_from_api(api_url: str) -> list[ZItem]:
+WEB_API = "https://api.zotero.org/users/{user_id}"
+
+
+def load_from_api(api_url: str, api_key: str | None = None) -> list[ZItem]:
+    """Zotero's local API (desktop app) or web API (zotero.org, needs a key): same format."""
+    headers = {"Zotero-API-Version": "3"}
+    if api_key:
+        headers["Zotero-API-Key"] = api_key
     items, start = [], 0
     while True:
         resp = httpx.get(f"{api_url}/items/top", params={"limit": 100, "start": start, "format": "json"},
-                         timeout=30)
+                         headers=headers, timeout=30)
         resp.raise_for_status()
         batch = resp.json()
         if not batch:
@@ -113,8 +121,18 @@ def load_from_sqlite(db_path: Path) -> list[ZItem]:
 
 
 def load_library(cfg: ZoteroCfg, say=print) -> list[ZItem]:
-    for name, loader in (("local API", lambda: load_from_api(cfg.api_url)),
-                         ("sqlite copy", lambda: load_from_sqlite(Path(cfg.sqlite_path).expanduser()))):
+    """Your library, from the first source that works:
+
+    zotero.org web API (if ZOTERO_API_KEY and ZOTERO_USER_ID are set, e.g. in GitHub Actions)
+    → the desktop app's local API → a read-only copy of zotero.sqlite → the last snapshot.
+    """
+    loaders = []
+    key, user = os.environ.get("ZOTERO_API_KEY"), os.environ.get("ZOTERO_USER_ID")
+    if key and user:
+        loaders.append(("web API", lambda: load_from_api(WEB_API.format(user_id=user), key)))
+    loaders += [("local API", lambda: load_from_api(cfg.api_url)),
+                ("sqlite copy", lambda: load_from_sqlite(Path(cfg.sqlite_path).expanduser()))]
+    for name, loader in loaders:
         try:
             items = loader()
             if items:

@@ -126,8 +126,18 @@ def script_to_markdown(script: Script) -> str:
     return "\n".join(out)
 
 
+class NoEpisode(Exception):
+    """Nothing worth an episode today (no papers, or none picked). Not an error."""
+
+
 def run(profile: Profile, cfg: PodcastCfg, episode: str | None = None,
-        until: str = "assemble", say=print) -> Path:
+        until: str = "assemble", say=print, quiet: bool = False) -> Path:
+    """Run the stages up to `until`.
+
+    quiet: hide per-paper details (titles, ids, Zotero matches) from the messages, for
+    public logs (GitHub Actions on a public repo); counts and timings are still shown.
+    """
+    detail = (lambda *_a, **_k: None) if quiet else say
     episode = episode or date.today().isoformat()
     ep = DATA_DIR / "episodes" / episode
     ep.mkdir(parents=True, exist_ok=True)
@@ -161,7 +171,7 @@ def run(profile: Profile, cfg: PodcastCfg, episode: str | None = None,
     cand = _read_json(ep / "candidates.json")
     papers = [Paper(**p) for p in cand["papers"]]
     if not papers:
-        raise RuntimeError("No papers fetched.")
+        raise NoEpisode("No papers fetched.")
     if not stage("filter"):
         return ep
 
@@ -180,7 +190,7 @@ def run(profile: Profile, cfg: PodcastCfg, episode: str | None = None,
             else "[filter] nothing left after filtering")
     filtered = [ScoredPaper(**p) for p in _read_json(ep / "filtered.json")]
     if not filtered:
-        raise RuntimeError("No candidates after filtering.")
+        raise NoEpisode("No candidates after filtering.")
     if not stage("rerank"):
         return ep
 
@@ -194,10 +204,10 @@ def run(profile: Profile, cfg: PodcastCfg, episode: str | None = None,
         (ep / "top10.md").write_text(top10_markdown(ep.name, top, {p.id: p for p in filtered}))
         say(f"[rerank] {len(picks)} picks in {res.duration_s}s")
         for p in picks:
-            say(f"    • {p.relevance:.0f}/10  {p.title}")
+            detail(f"    • {p.relevance:.0f}/10  {p.title}")
     picks = [Pick(**p) for p in _read_json(ep / "ranked.json")["picks"]]
     if not picks:
-        raise RuntimeError("The reranker picked no paper today.")
+        raise NoEpisode("The reranker picked no paper today.")
     by_id = {p.id: p for p in papers}
     if not stage("fulltext"):
         return ep
@@ -213,7 +223,7 @@ def run(profile: Profile, cfg: PodcastCfg, episode: str | None = None,
             text, method = fulltext.get_fulltext(p, cfg.script.max_words_per_paper_input)
             (tmp / f"{p.safe_id}.txt").write_text(text)
             (tmp / f"{p.safe_id}.method").write_text(method)
-            say(f"[fulltext] {p.label}: {method}, {len(text.split())} words")
+            detail(f"[fulltext] {p.label}: {method}, {len(text.split())} words")
         tmp.rename(ft_dir)
     if not stage("anchor"):
         return ep
@@ -227,7 +237,7 @@ def run(profile: Profile, cfg: PodcastCfg, episode: str | None = None,
             cands = zotero.match([by_id[pk.id] for pk in picks], items, cfg.filter,
                                  cfg.zotero, store)
             for pid, lst in cands.items():
-                say(f"[anchor] {by_id[pid].label}: "
+                detail(f"[anchor] {by_id[pid].label}: "
                     + "; ".join(("(already in library) " if a.same_paper else "")
                                 + f"{a.first_author or '?'} {a.year or ''} {a.title[:45]} ({a.similarity:.2f})"
                                 for a in lst))
@@ -251,7 +261,7 @@ def run(profile: Profile, cfg: PodcastCfg, episode: str | None = None,
         for seg in script.segments:
             if seg.anchor_key:
                 a = next(a for a in anchors_by_id[seg.paper_id] if a.zotero_key == seg.anchor_key)
-                say(f"[script] {seg.paper_id} anchored to: {a.first_author or '?'} {a.year or ''} {a.title[:60]}")
+                detail(f"[script] {seg.paper_id} anchored to: {a.first_author or '?'} {a.year or ''} {a.title[:60]}")
         _write_json(ep / "script.json", script.model_dump())
         (ep / "script.md").write_text(script_to_markdown(script))
         say(f"[script] {script.word_count()} words, {len(script.segments)} segments"
@@ -294,5 +304,6 @@ def run(profile: Profile, cfg: PodcastCfg, episode: str | None = None,
         })
         store.mark_featured([pk.id for pk in picks], episode)
         store.record_episode(episode, script.episode_title, str(ep / "episode.mp3"), duration)
-        say(f"[assemble] {ep / 'episode.mp3'} ({duration / 60:.1f} min)")
+        say(f"[assemble] episode.mp3 ({duration / 60:.1f} min)")
+        detail(f"[assemble] {ep / 'episode.mp3'}")
     return ep

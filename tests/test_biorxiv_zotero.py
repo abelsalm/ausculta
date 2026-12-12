@@ -61,3 +61,37 @@ def test_anchor_lines():
     assert "null" in "\n".join(anchor_lines([]))
     same = Anchor(paper_id="p", zotero_key="CCC", title="T", similarity=1.0, same_paper=True)
     assert "already in the listener's library" in "\n".join(anchor_lines([same]))
+
+
+def test_load_library_prefers_web_api_with_key(monkeypatch, tmp_path):
+    from ausculta import zotero
+    from ausculta.config import ZoteroCfg
+
+    calls = []
+
+    class Resp:
+        def __init__(self, data):
+            self._d = data
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return self._d
+
+    def fake_get(url, params, headers, timeout):
+        calls.append((url, headers.get("Zotero-API-Key")))
+        if params["start"] > 0:
+            return Resp([])
+        return Resp([{"data": {"key": "K1", "version": 3, "itemType": "journalArticle",
+                               "title": "A paper", "abstractNote": "Abs", "date": "2024",
+                               "creators": [{"lastName": "Smith"}]}}])
+
+    monkeypatch.setattr(zotero.httpx, "get", fake_get)
+    monkeypatch.setattr(zotero, "SNAPSHOT", tmp_path / "snap.json")
+    monkeypatch.setattr(zotero, "DATA_DIR", tmp_path)
+    monkeypatch.setenv("ZOTERO_API_KEY", "secret")
+    monkeypatch.setenv("ZOTERO_USER_ID", "123")
+    items = zotero.load_library(ZoteroCfg(), say=lambda *_: None)
+    assert [i.title for i in items] == ["A paper"] and items[0].first_author == "Smith"
+    assert calls[0] == ("https://api.zotero.org/users/123/items/top", "secret")

@@ -26,7 +26,7 @@ Claude subscription instead of a paid API.
 | Zotero anchors: link each pick to the closest paper of your library | ✅ working |
 | Two-host script (Claude Sonnet 5.5) | ✅ working |
 | Local speech synthesis (Kokoro-82M, CPU) + MP3 with chapters | ✅ working |
-| Automatic daily run (cron / GitHub Actions) | 🔜 next |
+| Automatic daily run (GitHub Actions) + phone notification (ntfy) | 🧪 testing |
 | Private podcast feed (RSS) on free storage → listen in any podcast app | 🔜 next |
 | iOS app (SwiftUI): episode list, player, linked papers, 👍/👎 feedback | 📋 planned |
 | Several podcasts (topics, sources, frequency each); PubMed, journals | 📋 planned |
@@ -117,6 +117,7 @@ when Zotero is closed). Set `zotero.enabled: false` to turn anchors off.
 ```bash
 ausculta run                      # today's episode, all stages
 ausculta run --until rerank       # stop after a stage (fetch, filter, rerank, fulltext, anchor, script, tts, assemble)
+ausculta run --quiet              # hide paper titles and Zotero matches (public CI logs)
 ausculta run --mode api --lookback 4   # force the API over the last 4 days
 ausculta redo script              # redo the script (and tts + assemble) for today
 ausculta voice "Some text" --speed 0.85   # hear both voices, to tune voices/speed
@@ -142,10 +143,38 @@ exists**. So you can read `ranked.json` or `script.md`, delete what you want red
 
 ---
 
+## Automation (GitHub Actions)
+
+`.github/workflows/daily.yml` makes the episode every morning on GitHub's free Linux runner
+(about 04:30 UTC) and uploads it as a workflow artifact. It can also be started by hand:
+repo → **Actions → daily episode → Run workflow**, with an optional episode id and a
+"stop after stage" choice (e.g. `rerank` for a cheap test).
+
+Secrets to create (repo → Settings → Secrets and variables → Actions):
+
+| Secret | What |
+|---|---|
+| `CLAUDE_CODE_OAUTH_TOKEN` | output of `claude setup-token` (uses your Claude subscription) |
+| `ZOTERO_API_KEY`, `ZOTERO_USER_ID` | read-only key and user id from zotero.org/settings/keys (library synced to zotero.org) |
+| `NTFY_TOPIC` | optional: an ntfy.sh topic your phone subscribes to, for "episode ready" notifications |
+
+- Models, pip packages and the state (papers already featured, embedding cache, key papers,
+  Zotero snapshot) are kept between runs with the Actions cache.
+- On a public repo the logs are public: the run uses `--quiet` (no paper titles, no Zotero
+  matches). Artifacts of a public repo can be downloaded by any logged-in GitHub user.
+- A day with nothing worth an episode ends cleanly ("No episode today"), not as a failure.
+- GitHub disables scheduled workflows after 60 days without commits on a public repo: push
+  something from time to time.
+
+---
+
 ## Repository structure
 
 ```
 ausculta/
+├── .github/workflows/
+│   └── daily.yml           Daily run on GitHub Actions: install, caches, `ausculta run --quiet`,
+│                           artifact upload, ntfy notification.
 ├── config/
 │   ├── profile.yaml        Your research profile: interests, arXiv categories, bioRxiv subject
 │   │                       areas, key papers, keyword/author boosts. Drives filtering and reranking.
@@ -162,8 +191,8 @@ ausculta/
 │   │                       (never repeated), episodes, cached embeddings.
 │   ├── llm.py              Wrapper around `claude -p` (headless Claude Code): small prompt, no
 │   │                       tools, JSON-schema output, retries, usage log in data/usage.jsonl.
-│   ├── zotero.py           Zotero anchors: loads your library (local API → sqlite copy →
-│   │                       snapshot), embeds it, proposes the closest library papers per pick.
+│   ├── zotero.py           Zotero anchors: loads your library (web API in CI → local API →
+│   │                       sqlite copy → snapshot), embeds it, proposes the closest papers per pick.
 │   ├── sources/
 │   │   ├── arxiv.py        arXiv RSS + API (rate-limited to 1 request / 3 s), normalised to Paper.
 │   │   ├── biorxiv.py      bioRxiv API: new preprints of chosen subject areas, normalised to Paper.

@@ -28,8 +28,13 @@ def run(
     mode: str = typer.Option(None, help="Override fetch mode: auto | rss | api."),
     lookback: int = typer.Option(None, help="Override API lookback in days."),
     verbose: bool = typer.Option(False, "--verbose", "-v"),
+    quiet: bool = typer.Option(False, "--quiet", envvar="AUSCULTA_QUIET",
+                               help="Hide paper titles and Zotero matches (for public logs)."),
 ):
-    """Run the pipeline (stages already done for this episode are skipped)."""
+    """Run the pipeline (stages already done for this episode are skipped).
+
+    A day with nothing worth an episode ends with exit code 0 and no episode.mp3.
+    """
     _setup_logging(verbose)
     if until not in pipeline.STAGES:
         raise typer.BadParameter(f"--until must be one of {pipeline.STAGES}")
@@ -38,8 +43,12 @@ def run(
         cfg.fetch.mode = mode
     if lookback:
         cfg.fetch.lookback_days = lookback
-    ep = pipeline.run(profile, cfg, episode, until=until, say=typer.echo)
-    typer.echo(f"\nDone → {ep}")
+    try:
+        ep = pipeline.run(profile, cfg, episode, until=until, say=typer.echo, quiet=quiet)
+    except pipeline.NoEpisode as e:
+        typer.echo(f"\nNo episode today: {e}")
+        return
+    typer.echo(f"\nDone → {ep.name if quiet else ep}")
 
 
 @app.command()
