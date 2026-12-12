@@ -16,7 +16,13 @@ weekly `project mappping.canvas` in `Abel/TODO (currently)/`).
     library): spatially variable genes, spatial domains, denoising / imputation, cell position
     prediction and mapping cells to space (LUNA, NovoSpaRc, CeLEry…), graph and topology-based
     methods, niches and cell–cell communication, integration;
-  - ST technologies, atlases and datasets (MERFISH, Stereo-seq, Xenium; 4D / temporal ST);
+  - ST technologies, atlases and datasets (MERFISH, Stereo-seq, Xenium; 4D / temporal ST).
+    **Dataset papers rank higher when the data has:** a time dimension (time courses,
+    development, live / 4D ST), many replicates of the same tissue or structure (needed to
+    estimate P(g|x) and positional information), or perturbations of any kind (wound healing,
+    injury / regeneration, CRISPR knock-outs, drugs, morphogen manipulation…). For such papers,
+    the "why it matters" note and the script should say what the data offers (time points,
+    number of replicates, perturbations) and whether it is public;
   - positional information / positional error, information theory of gene-expression patterns,
     mutual-information estimation and bounds;
   - morphogenesis modelling, morphogen gradients, physics of development, tissue scaling,

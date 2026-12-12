@@ -8,6 +8,8 @@ Score every candidate from 0 to 10:
 - 3–5: loosely related.
 - 0–2: not relevant.
 
+New datasets: score a paper that presents new biological data higher when the data has a time dimension (time courses, development, live or 4D measurements), many replicates of the same tissue or structure, or perturbations of any kind (wound healing, injury or regeneration, CRISPR knock-outs, drugs, morphogen manipulation…). For such a pick, say in `why` what the data offers.
+
 Then pick the best papers for today's episode (the number requested). Prefer substance over hype: new methods, surprising results, strong evidence. Avoid picking near-duplicates; variety across the picks is good. If fewer papers deserve a pick (score < 6), pick fewer.
 
 For each pick, write `why`: one or two sentences addressed directly to the researcher ("you"), saying concretely why it matters for their work. Do not invent facts beyond the abstract.
