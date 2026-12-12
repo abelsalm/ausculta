@@ -12,20 +12,29 @@ the global `~/.claude/CLAUDE.md` and the Obsidian vault (`Imagine/current import
 weekly `project mappping.canvas` in `Abel/TODO (currently)/`).
 - **Most relevant topics** (the PhD is broadly "modelling transcriptomics in space"; information
   theory is the current focus, not the only one):
-  - spatial transcriptomics methods and models of any kind: spatially variable genes, spatial
-    domains, denoising, cell position prediction / spatial reconstruction (e.g. LUNA-like
-    models), integration, new high-resolution ST technologies and datasets;
+  - spatial transcriptomics methods and models of any kind (the largest part of the Zotero
+    library): spatially variable genes, spatial domains, denoising / imputation, cell position
+    prediction and mapping cells to space (LUNA, NovoSpaRc, CeLEry…), graph and topology-based
+    methods, niches and cell–cell communication, integration;
+  - ST technologies, atlases and datasets (MERFISH, Stereo-seq, Xenium; 4D / temporal ST);
   - positional information / positional error, information theory of gene-expression patterns,
     mutual-information estimation and bounds;
-  - morphogenesis modelling, morphogen gradients, tissue scaling, Drosophila gap genes;
-  - ST through time (temporal / live ST, developmental atlases) and perturbations read out by ST;
-  - optimal transport, flow matching and diffusion models applied to spatial biology.
+  - morphogenesis modelling, morphogen gradients, physics of development, tissue scaling,
+    collective cell motion, pattern formation, Drosophila gap genes;
+  - ST through time (trajectories, live ST, developmental atlases) and perturbations read out
+    by single-cell / ST (spatial perturb-seq, perturbation-response prediction);
+  - optimal transport (incl. unbalanced OT theory), flow matching, diffusion models, MCMC —
+    applied to spatial biology;
+  - single-cell methods in general (clustering, representation learning).
+  - Less central: neural cellular automata / complex systems; not wanted: 3D point clouds /
+    general computer vision.
 - **Path so far** (useful for "why it matters to you"): LUNA (DDPM predicting cell positions
   from transcriptomes) → diagnosed overfitting, so wary of big black-box models on small
   biological data → hierarchical / OT-in-expression-space modelling → spatial domains → PI/PE.
   Next: chain domains, reconstruction, time and perturbations on top of PI/PE.
 - **Sources:** arXiv and bioRxiv (`sources/biorxiv.py`). Categories in `config/profile.yaml`
-  were derived from the user's Zotero library (Dec 2026). In the first test with both sources,
+  were derived from the user's whole Zotero library (Dec 2026): categories of its arXiv/bioRxiv
+  papers plus the themes of its 124 journal/conference papers (rationale in the YAML comments). In the first test with both sources,
   all 3 picks came from bioRxiv: much of the field lives there.
 - **Zotero:** `zotero.py` reads the library (local API at `http://localhost:23119/api/users/0`,
   fallback: copy of `~/snap/zotero-snap/common/Zotero/zotero.sqlite`). Read-only, never modify it.

@@ -13,9 +13,12 @@ interests: |
   probabilistic methods for single-cell and spatial omics data.
 
 # arXiv categories to follow (https://arxiv.org/category_taxonomy).
-# Chosen from the categories of the arXiv papers in your Zotero library (Dec 2026)
-# and your research topics. cs.CV (7 library papers) is left out: high volume,
-# mostly unrelated to spatial transcriptomics — add it back if you want vision papers.
+# Chosen from your whole Zotero library (Dec 2026): the categories of its 34 arXiv
+# papers, plus the themes of its 124 journal/conference papers (spatial transcriptomics
+# methods ~58, single-cell ~31, optimal transport / flow matching / generative ~21,
+# positional information & morphogenesis ~20, information theory ~15, perturbation ~8).
+# Left out on purpose: cs.CV (7 arXiv + ~5 journal point-cloud papers, from your vision
+# background; high volume, unrelated to the PhD) — add it back if you want vision papers.
 categories:
   - cs.LG          # Machine Learning (library: 9 primary, 18 incl. cross-lists; large, the filter handles it)
   - stat.ML        # Machine Learning, statistics (library: 6)
@@ -26,16 +29,23 @@ categories:
   - q-bio.CB       # Cell Behavior
   - physics.bio-ph # Biological Physics (library: 4)
   - cond-mat.soft  # Soft matter: tissue mechanics, active matter (library: 2)
-  - cs.IT          # Information Theory (library: 1; core of the PI/PE work)
+  - cs.IT          # Information Theory (library: 1 arXiv + ~15 journal papers; core of the PI/PE work)
+  - math.OC        # Optimization & Control: optimal transport theory (unbalanced OT, Kantorovich…)
+  - nlin.PS        # Pattern Formation: Turing / reaction–diffusion, morphogen patterns (library: 1)
+  - nlin.AO        # Adaptation & Self-Organizing Systems: neural cellular automata, collective intelligence
 
 # bioRxiv subject areas (https://www.biorxiv.org — "Subject Areas").
-# From the bioRxiv preprints in your Zotero library: bioinformatics 17,
-# developmental biology 4, genomics 2, systems biology 2.
+# From the bioRxiv preprints in your Zotero library (bioinformatics 17, developmental
+# biology 4, genomics 2, systems biology 2) plus biophysics, where the positional
+# information / physics-of-development work of your journal papers is usually posted.
+# Left out on purpose: neuroscience and cancer biology (your brain-atlas and tumour papers
+# use spatial transcriptomics, but these areas are huge and mostly unrelated).
 biorxiv_categories:
   - bioinformatics
   - developmental biology
   - genomics
   - systems biology
+  - biophysics
 
 # 10–30 papers that represent your research best (yours, or ones you love).
 # Use arXiv ids (e.g. "2106.15214"). Their abstracts are fetched automatically
