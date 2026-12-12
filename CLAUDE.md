@@ -10,11 +10,20 @@ Ponts), PhD "Positional information in complex tissues" at Institut Imagine — 
 spatial organisation of tissues from high-resolution spatial transcriptomics. Full context is in
 the global `~/.claude/CLAUDE.md` and the Obsidian vault (`Imagine/current important/Bibliography/`,
 weekly `project mappping.canvas` in `Abel/TODO (currently)/`).
-- **Most relevant topics:** positional information / positional error (information theory of
-  morphogen and gene-expression patterns), mutual-information estimation and bounds, spatial
-  transcriptomics methods (spatially variable genes, spatial domains, denoising, cell spatial
-  reconstruction), morphogenesis and morphogen gradients, tissue scaling, temporal dynamics of
-  patterning, Drosophila gap genes, OT / flow matching / diffusion models for spatial biology.
+- **Most relevant topics** (the PhD is broadly "modelling transcriptomics in space"; information
+  theory is the current focus, not the only one):
+  - spatial transcriptomics methods and models of any kind: spatially variable genes, spatial
+    domains, denoising, cell position prediction / spatial reconstruction (e.g. LUNA-like
+    models), integration, new high-resolution ST technologies and datasets;
+  - positional information / positional error, information theory of gene-expression patterns,
+    mutual-information estimation and bounds;
+  - morphogenesis modelling, morphogen gradients, tissue scaling, Drosophila gap genes;
+  - ST through time (temporal / live ST, developmental atlases) and perturbations read out by ST;
+  - optimal transport, flow matching and diffusion models applied to spatial biology.
+- **Path so far** (useful for "why it matters to you"): LUNA (DDPM predicting cell positions
+  from transcriptomes) → diagnosed overfitting, so wary of big black-box models on small
+  biological data → hierarchical / OT-in-expression-space modelling → spatial domains → PI/PE.
+  Next: chain domains, reconstruction, time and perturbations on top of PI/PE.
 - **Useful arXiv categories:** q-bio.QM, q-bio.TO, q-bio.GN, q-bio.MN, q-bio.CB,
   physics.bio-ph, cs.IT (math.IT), stat.ML, cs.LG. Much of the field is on bioRxiv, not arXiv:
   a bioRxiv source adapter is a high-value next step.
@@ -22,8 +31,9 @@ weekly `project mappping.canvas` in `Abel/TODO (currently)/`).
   Tkačik/Dubuis/Petkova/Gregor 2015 (PI, PE, readout precision — arXiv), Dubuis 2013,
   McGough & Gregor 2024, Petkova 2019, Serra 2025 & 2026, Müller 2019 (PI & tissue scaling),
   Nitzan 2026 (neighbourhood-informed PI), Gottardo 2023 (MaxSpin), Tkačik 2008.
-- **Script level:** the listener knows information theory, probability and ML well — go deeper
-  on methods/maths, explain the developmental-biology context more.
+- **Script level:** do not assume strong maths. The hosts should define every quantity in words
+  when it first appears (what it measures, intuition) and give the biological context; going
+  into the method's details is welcome, as long as each step is explained.
 
 ## Environment
 - Conda env `ausculta` (Python 3.12; Kokoro deps don't support 3.13). Use

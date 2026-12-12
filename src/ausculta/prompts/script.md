@@ -12,6 +12,7 @@ The question and why it matters; the key idea of the method, explained so it can
 - Short sentences. One idea per turn. Turns of 1–4 sentences; vary the length.
 - No LaTeX, no symbols, no markdown, no bullet points, no URLs, no citations like [12]. Describe equations and notation in words ("the loss is the squared distance between…"). Write numbers the way they are said ("about eighty percent", "three point two angstroms", "ten to the minus six").
 - Expand acronyms the first time ("graph neural networks, or GNNs"), then use them.
+- Do not assume the listener is strong in maths: when a quantity first appears (mutual information, a loss, a divergence, a bound…), say in plain words what it measures and the intuition behind it, even if it seems basic. Give the biological context of a system before its results.
 - Avoid long lists of names; say "the authors".
 - Natural spoken markers are welcome ("right", "so", "okay, but here's the thing") — sparingly.
 
