@@ -24,9 +24,11 @@ weekly `project mappping.canvas` in `Abel/TODO (currently)/`).
   from transcriptomes) → diagnosed overfitting, so wary of big black-box models on small
   biological data → hierarchical / OT-in-expression-space modelling → spatial domains → PI/PE.
   Next: chain domains, reconstruction, time and perturbations on top of PI/PE.
-- **Useful arXiv categories:** q-bio.QM, q-bio.TO, q-bio.GN, q-bio.MN, q-bio.CB,
-  physics.bio-ph, cs.IT (math.IT), stat.ML, cs.LG. Much of the field is on bioRxiv, not arXiv:
-  a bioRxiv source adapter is a high-value next step.
+- **Sources:** arXiv and bioRxiv (`sources/biorxiv.py`). Categories in `config/profile.yaml`
+  were derived from the user's Zotero library (Dec 2026). In the first test with both sources,
+  all 3 picks came from bioRxiv: much of the field lives there.
+- **Zotero:** `zotero.py` reads the library (local API at `http://localhost:23119/api/users/0`,
+  fallback: copy of `~/snap/zotero-snap/common/Zotero/zotero.sqlite`). Read-only, never modify it.
 - **Key papers** for `config/profile.yaml` → `key_papers` (find arXiv ids; several are journal-only):
   Tkačik/Dubuis/Petkova/Gregor 2015 (PI, PE, readout precision — arXiv), Dubuis 2013,
   McGough & Gregor 2024, Petkova 2019, Serra 2025 & 2026, Müller 2019 (PI & tissue scaling),

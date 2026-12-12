@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import time
@@ -100,7 +101,8 @@ def call(prompt: str, *, model: str, effort: str, system_prompt: str, schema: di
         try:
             proc = subprocess.run(cmd, input=prompt, capture_output=True, text=True,
                                   cwd=LLM_CWD, env=env, timeout=timeout_s)
-            (LLM_CWD / f"last_{label or 'call'}.json").write_text(proc.stdout)  # for debugging
+            safe = re.sub(r"[^\w.:-]", "_", label or "call")  # bioRxiv DOIs contain "/"
+            (LLM_CWD / f"last_{safe}.json").write_text(proc.stdout)  # for debugging
             if proc.returncode != 0 and not proc.stdout.strip():
                 raise LLMError(f"claude exited {proc.returncode}: {proc.stderr[:500]}")
             data, usage, cost = parse_output(proc.stdout)

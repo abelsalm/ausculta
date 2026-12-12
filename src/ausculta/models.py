@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 class Paper(BaseModel):
     """One item from a source (today: arXiv), normalised."""
 
-    id: str                      # arXiv id without version, e.g. "2612.17340"
+    id: str                      # arXiv id without version ("2612.17340") or bioRxiv DOI
     title: str
     authors: list[str] = Field(default_factory=list)
     abstract: str
@@ -20,8 +20,30 @@ class Paper(BaseModel):
     url: str                     # abstract page
     pdf_url: str | None = None
     published: str | None = None  # ISO date
-    source: str = "arxiv"
-    announce_type: str | None = None  # new | cross | replace (RSS only)
+    source: str = "arxiv"        # arxiv | biorxiv
+    announce_type: str | None = None  # new | cross | replace
+
+    @property
+    def safe_id(self) -> str:
+        """The id usable as a file name (bioRxiv DOIs contain '/')."""
+        return self.id.replace("/", "_")
+
+    @property
+    def label(self) -> str:
+        return f"arXiv:{self.id}" if self.source == "arxiv" else f"bioRxiv doi:{self.id}"
+
+
+class Anchor(BaseModel):
+    """The closest paper of the user's Zotero library to a picked paper."""
+
+    paper_id: str                # the picked paper
+    zotero_key: str
+    title: str
+    first_author: str | None = None
+    year: str | None = None
+    abstract: str = ""
+    similarity: float            # cosine similarity of the embeddings
+    same_paper: bool = False     # the picked paper is already in the library
 
 
 class ScoredPaper(Paper):
@@ -48,6 +70,7 @@ class Segment(BaseModel):
     title: str
     paper_id: str | None = None
     turns: list[Turn]
+    anchor_key: str | None = None  # Zotero item the hosts linked this paper to, if any
 
 
 class Script(BaseModel):

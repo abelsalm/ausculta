@@ -13,12 +13,29 @@ interests: |
   probabilistic methods for single-cell and spatial omics data.
 
 # arXiv categories to follow (https://arxiv.org/category_taxonomy).
+# Chosen from the categories of the arXiv papers in your Zotero library (Dec 2026)
+# and your research topics. cs.CV (7 library papers) is left out: high volume,
+# mostly unrelated to spatial transcriptomics — add it back if you want vision papers.
 categories:
-  - q-bio.BM    # Biomolecules
-  - q-bio.QM    # Quantitative Methods
-  - q-bio.GN    # Genomics
-  - cs.LG       # Machine Learning (large: ~hundreds/day, the filter handles it)
-  - stat.ML     # Machine Learning (statistics)
+  - cs.LG          # Machine Learning (library: 9 primary, 18 incl. cross-lists; large, the filter handles it)
+  - stat.ML        # Machine Learning, statistics (library: 6)
+  - q-bio.QM       # Quantitative Methods
+  - q-bio.GN       # Genomics (library: 3)
+  - q-bio.TO       # Tissues and Organs (library: 1)
+  - q-bio.MN       # Molecular Networks (library: 2)
+  - q-bio.CB       # Cell Behavior
+  - physics.bio-ph # Biological Physics (library: 4)
+  - cond-mat.soft  # Soft matter: tissue mechanics, active matter (library: 2)
+  - cs.IT          # Information Theory (library: 1; core of the PI/PE work)
+
+# bioRxiv subject areas (https://www.biorxiv.org — "Subject Areas").
+# From the bioRxiv preprints in your Zotero library: bioinformatics 17,
+# developmental biology 4, genomics 2, systems biology 2.
+biorxiv_categories:
+  - bioinformatics
+  - developmental biology
+  - genomics
+  - systems biology
 
 # 10–30 papers that represent your research best (yours, or ones you love).
 # Use arXiv ids (e.g. "2106.15214"). Their abstracts are fetched automatically

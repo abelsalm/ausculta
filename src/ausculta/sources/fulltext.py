@@ -14,6 +14,7 @@ import httpx
 from bs4 import BeautifulSoup
 from pypdf import PdfReader
 
+from ..models import Paper
 from .arxiv import USER_AGENT
 
 _DROP_SECTIONS = re.compile(r"^(references|bibliography|acknowledg|appendix|supplementary)", re.I)
@@ -72,20 +73,31 @@ def truncate_words(text: str, max_words: int) -> str:
     return " ".join(words[:max_words]) + "\n\n[…full text truncated…]"
 
 
-def get_fulltext(paper_id: str, max_words: int = 12000) -> tuple[str, str]:
-    """Return (text, method). method is 'html', 'pdf' or 'abstract-only'."""
+def _from_pdf(url: str, max_words: int) -> str | None:
     try:
-        resp = _download(f"https://arxiv.org/html/{paper_id}")
-        text = html_to_text(resp.text)
-        if len(text.split()) > 800:
-            return truncate_words(text, max_words), "html"
-    except httpx.HTTPError:
-        pass
-    try:
-        resp = _download(f"https://arxiv.org/pdf/{paper_id}")
+        resp = _download(url)
+        if not resp.content.startswith(b"%PDF"):
+            return None  # e.g. a bot-check page instead of the PDF
         text = pdf_to_text(resp.content)
-        if len(text.split()) > 800:
-            return truncate_words(text, max_words), "pdf"
-    except Exception:  # pypdf raises many exception types on odd PDFs
-        pass
+        return truncate_words(text, max_words) if len(text.split()) > 800 else None
+    except Exception:  # network errors, and pypdf raises many types on odd PDFs
+        return None
+
+
+def get_fulltext(paper: Paper, max_words: int = 12000) -> tuple[str, str]:
+    """Return (text, method). method is 'html', 'pdf' or 'abstract-only'.
+
+    arXiv: HTML rendering first, PDF as fallback. bioRxiv: PDF (its HTML/XML
+    are behind a bot check).
+    """
+    if paper.source == "arxiv":
+        try:
+            text = html_to_text(_download(f"https://arxiv.org/html/{paper.id}").text)
+            if len(text.split()) > 800:
+                return truncate_words(text, max_words), "html"
+        except httpx.HTTPError:
+            pass
+    pdf_url = paper.pdf_url or (f"https://arxiv.org/pdf/{paper.id}" if paper.source == "arxiv" else None)
+    if pdf_url and (text := _from_pdf(pdf_url, max_words)):
+        return text, "pdf"
     return "", "abstract-only"

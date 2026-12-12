@@ -12,7 +12,7 @@ def _paper(i):
     pid = f"2612.0000{i}"
     return (Paper(id=pid, title=f"Paper {i}", abstract="Abstract.", url="u"),
             Pick(id=pid, title=f"Paper {i}", relevance=8, why="Because."),
-            "Full text. " * 50, "html")
+            "Full text. " * 50, "html", [])
 
 
 def _turns(n_words):
@@ -51,6 +51,25 @@ def test_all_ok(monkeypatch, cfg):
     assert skipped == []
     assert [s.title for s in script.segments] == ["Intro", "Seg", "Seg", "Outro"]
     assert [l for l, _ in fake.labels] == ["script:2612.00001", "script:2612.00002", "script:wrap"]
+
+
+def test_anchor_key_validated(monkeypatch, cfg):
+    from ausculta.models import Anchor
+
+    class KeyCall(FakeCall):
+        def __call__(self, prompt, *, model, label, **kw):
+            res = super().__call__(prompt, model=model, label=label, **kw)
+            if label != "script:wrap":
+                res.data["anchor_key"] = "AAA" if label.endswith("1") else "NOT-A-CANDIDATE"
+            return res
+
+    monkeypatch.setattr(writer, "call", KeyCall())
+    anchor = Anchor(paper_id="2612.00001", zotero_key="AAA", title="Lib paper", similarity=0.84)
+    p1, p2 = _paper(1), _paper(2)
+    p1 = (*p1[:4], [anchor])
+    script, _ = writer.write_script(load_profile(), [p1, p2], cfg, "d", say=lambda *_: None)
+    keys = {s.paper_id: s.anchor_key for s in script.segments if s.paper_id}
+    assert keys == {"2612.00001": "AAA", "2612.00002": None}   # invented key is dropped
 
 
 def test_refusal_uses_fallback_model(monkeypatch, cfg):

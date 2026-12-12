@@ -4,6 +4,7 @@ data/episodes/<episode>/
     candidates.json   all fetched papers
     filtered.json     top candidates after the embedding filter (with scores)
     ranked.json       LLM picks (+ why) and the LLM score of every candidate
+    anchors.json      closest paper of your Zotero library to each pick
     fulltext/<id>.txt full text of each pick
     script.json       the script (structured) — script.md is a readable copy
     clips/*.wav       one clip per spoken turn
@@ -24,17 +25,18 @@ from datetime import date
 from pathlib import Path
 
 from .config import DATA_DIR, PodcastCfg, Profile
-from .models import Paper, Pick, Script, ScoredPaper
+from .models import Anchor, Paper, Pick, Script, ScoredPaper
 from .store import Store
 
 log = logging.getLogger(__name__)
 
-STAGES = ["fetch", "filter", "rerank", "fulltext", "script", "tts", "assemble"]
+STAGES = ["fetch", "filter", "rerank", "fulltext", "anchor", "script", "tts", "assemble"]
 STAGE_OUTPUTS = {
     "fetch": ["candidates.json"],
     "filter": ["filtered.json"],
     "rerank": ["ranked.json"],
     "fulltext": ["fulltext"],
+    "anchor": ["anchors.json"],
     "script": ["script.json", "script.md"],
     "tts": ["clips"],
     "assemble": ["episode.mp3", "chapters.json", "episode.json"],
@@ -78,7 +80,7 @@ def key_papers(profile: Profile) -> list[Paper]:
 def script_to_markdown(script: Script) -> str:
     out = [f"# {script.episode_title}", "", script.summary, ""]
     for seg in script.segments:
-        out += [f"## {seg.title}" + (f"  (arXiv:{seg.paper_id})" if seg.paper_id else ""), ""]
+        out += [f"## {seg.title}" + (f"  ({seg.paper_id})" if seg.paper_id else ""), ""]
         out += [f"**{t.speaker}:** {t.text}" for t in seg.turns]
         out.append("")
     out.append(f"_{script.word_count()} words_")
@@ -98,14 +100,25 @@ def run(profile: Profile, cfg: PodcastCfg, episode: str | None = None,
 
     # 1. Fetch ─────────────────────────────────────────────────────────────
     if not (ep / "candidates.json").exists():
-        from .sources import arxiv
-        say(f"[fetch] arXiv {', '.join(profile.categories)} (mode={cfg.fetch.mode})")
-        papers, how = arxiv.fetch(profile.categories, cfg.fetch.mode,
+        from .sources import arxiv, biorxiv
+        papers, hows = [], []
+        if profile.categories:
+            say(f"[fetch] arXiv {', '.join(profile.categories)} (mode={cfg.fetch.mode})")
+            ax, how = arxiv.fetch(profile.categories, cfg.fetch.mode,
                                   cfg.fetch.lookback_days, cfg.fetch.max_per_category)
+            papers += ax
+            hows.append(f"arxiv {how}")
+            say(f"[fetch] arXiv: {len(ax)} papers via {how}")
+        if cfg.biorxiv.enabled and profile.biorxiv_categories:
+            say(f"[fetch] bioRxiv {', '.join(profile.biorxiv_categories)} "
+                f"(last {cfg.biorxiv.lookback_days} days)")
+            bx = biorxiv.fetch_window(profile.biorxiv_categories, cfg.biorxiv.lookback_days)
+            papers += bx
+            hows.append(f"biorxiv {cfg.biorxiv.lookback_days}d")
+            say(f"[fetch] bioRxiv: {len(bx)} new preprints")
         store.add_papers(papers)
         _write_json(ep / "candidates.json",
-                    {"how": how, "papers": [p.model_dump() for p in papers]})
-        say(f"[fetch] {len(papers)} papers via {how}")
+                    {"how": ", ".join(hows), "papers": [p.model_dump() for p in papers]})
     cand = _read_json(ep / "candidates.json")
     papers = [Paper(**p) for p in cand["papers"]]
     if not papers:
@@ -143,6 +156,7 @@ def run(profile: Profile, cfg: PodcastCfg, episode: str | None = None,
     picks = [Pick(**p) for p in _read_json(ep / "ranked.json")["picks"]]
     if not picks:
         raise RuntimeError("The reranker picked no paper today.")
+    by_id = {p.id: p for p in papers}
     if not stage("fulltext"):
         return ep
 
@@ -152,35 +166,66 @@ def run(profile: Profile, cfg: PodcastCfg, episode: str | None = None,
         from .sources import fulltext
         tmp = ep / "fulltext.partial"
         tmp.mkdir(exist_ok=True)
-        for p in picks:
-            text, method = fulltext.get_fulltext(p.id, cfg.script.max_words_per_paper_input)
-            (tmp / f"{p.id}.txt").write_text(text)
-            (tmp / f"{p.id}.method").write_text(method)
-            say(f"[fulltext] {p.id}: {method}, {len(text.split())} words")
+        for pk in picks:
+            p = by_id[pk.id]
+            text, method = fulltext.get_fulltext(p, cfg.script.max_words_per_paper_input)
+            (tmp / f"{p.safe_id}.txt").write_text(text)
+            (tmp / f"{p.safe_id}.method").write_text(method)
+            say(f"[fulltext] {p.label}: {method}, {len(text.split())} words")
         tmp.rename(ft_dir)
-    by_id = {p.id: p for p in papers}
-    material = [(by_id[pk.id], pk, (ft_dir / f"{pk.id}.txt").read_text(),
-                 (ft_dir / f"{pk.id}.method").read_text()) for pk in picks]
+    if not stage("anchor"):
+        return ep
+
+    # 5. Zotero anchors ───────────────────────────────────────────────────
+    if not (ep / "anchors.json").exists():
+        cands: dict[str, list[Anchor]] = {}
+        if cfg.zotero.enabled:
+            from . import zotero
+            items = zotero.load_library(cfg.zotero, say=say)
+            cands = zotero.match([by_id[pk.id] for pk in picks], items, cfg.filter,
+                                 cfg.zotero, store)
+            for pid, lst in cands.items():
+                say(f"[anchor] {by_id[pid].label}: "
+                    + "; ".join(("(already in library) " if a.same_paper else "")
+                                + f"{a.first_author or '?'} {a.year or ''} {a.title[:45]} ({a.similarity:.2f})"
+                                for a in lst))
+            if len(cands) < len(picks):
+                say(f"[anchor] {len(picks) - len(cands)} pick(s) with no library paper above "
+                    f"{cfg.zotero.min_similarity}")
+        _write_json(ep / "anchors.json", {k: [a.model_dump() for a in v] for k, v in cands.items()})
+    anchors_by_id = {k: [Anchor(**a) for a in v] for k, v in _read_json(ep / "anchors.json").items()}
+    material = [(by_id[pk.id], pk, (ft_dir / f"{by_id[pk.id].safe_id}.txt").read_text(),
+                 (ft_dir / f"{by_id[pk.id].safe_id}.method").read_text(), anchors_by_id.get(pk.id, []))
+                for pk in picks]
     if not stage("script"):
         return ep
 
-    # 5. Script ───────────────────────────────────────────────────────────
+    # 6. Script ───────────────────────────────────────────────────────────
     if not (ep / "script.json").exists():
         from .script import writer
         say(f"[script] {cfg.script.model} (effort {cfg.script.effort}), one call per paper, "
             f"target {cfg.script.target_words} words — this takes a few minutes")
         script, skipped = writer.write_script(profile, material, cfg.script, episode, say=say)
+        for seg in script.segments:
+            if seg.anchor_key:
+                a = next(a for a in anchors_by_id[seg.paper_id] if a.zotero_key == seg.anchor_key)
+                say(f"[script] {seg.paper_id} anchored to: {a.first_author or '?'} {a.year or ''} {a.title[:60]}")
         _write_json(ep / "script.json", script.model_dump())
         (ep / "script.md").write_text(script_to_markdown(script))
         say(f"[script] {script.word_count()} words, {len(script.segments)} segments"
             + (f", skipped {[p.id for p in skipped]}" if skipped else ""))
     script = Script(**_read_json(ep / "script.json"))
     covered = {s.paper_id for s in script.segments if s.paper_id}
+    used_anchor: dict[str, dict] = {}
+    for seg in script.segments:
+        for a in anchors_by_id.get(seg.paper_id or "", []):
+            if a.zotero_key == seg.anchor_key or (a.same_paper and seg.paper_id not in used_anchor):
+                used_anchor[seg.paper_id] = a.model_dump(exclude={"abstract", "paper_id"})
     picks = [pk for pk in picks if pk.id in covered]
     if not stage("tts"):
         return ep
 
-    # 6. TTS (resumable: existing clips are kept) ─────────────────────────
+    # 7. TTS (resumable: existing clips are kept) ─────────────────────────
     from .tts import kokoro_tts
     say(f"[tts] Kokoro, speed {cfg.tts.speed}")
     clips = kokoro_tts.synthesize_script(
@@ -189,7 +234,7 @@ def run(profile: Profile, cfg: PodcastCfg, episode: str | None = None,
     if not stage("assemble"):
         return ep
 
-    # 7. Assemble ─────────────────────────────────────────────────────────
+    # 8. Assemble ─────────────────────────────────────────────────────────
     if not (ep / "episode.mp3").exists():
         from .audio import assemble
         duration = assemble.assemble(script, clips, cfg.tts, cfg.audio, ep / "episode.mp3")
@@ -199,9 +244,11 @@ def run(profile: Profile, cfg: PodcastCfg, episode: str | None = None,
             "title": script.episode_title,
             "summary": script.summary,
             "duration_s": round(duration, 1),
-            "papers": [{"id": pk.id, "title": pk.title, "why": pk.why,
-                        "url": by_id[pk.id].url, "pdf_url": by_id[pk.id].pdf_url,
-                        "authors": by_id[pk.id].authors} for pk in picks],
+            "papers": [{"id": pk.id, "source": by_id[pk.id].source, "title": pk.title,
+                        "why": pk.why, "url": by_id[pk.id].url, "pdf_url": by_id[pk.id].pdf_url,
+                        "authors": by_id[pk.id].authors,
+                        "zotero_anchor": used_anchor.get(pk.id)}
+                       for pk in picks],
         })
         store.mark_featured([pk.id for pk in picks], episode)
         store.record_episode(episode, script.episode_title, str(ep / "episode.mp3"), duration)

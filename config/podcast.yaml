@@ -9,6 +9,10 @@ fetch:
   lookback_days: 3
   max_per_category: 400 # cap for API mode
 
+biorxiv:
+  enabled: true
+  lookback_days: 2      # bioRxiv posts daily, weekends included
+
 filter:
   # Local embedding model (sentence-transformers). SPECTER is trained on
   # scientific papers (citation-informed).
@@ -17,6 +21,16 @@ filter:
   keep_top: 30         # candidates passed to the LLM reranker
   keyword_boost: 0.05   # added to cosine similarity per matched boost keyword
   author_boost: 0.15
+
+zotero:
+  # Anchor each picked paper to the closest paper of your Zotero library.
+  enabled: true
+  api_url: http://localhost:23119/api/users/0   # Zotero running + local API allowed
+  sqlite_path: ~/snap/zotero-snap/common/Zotero/zotero.sqlite  # fallback when Zotero is closed
+  # Embeddings propose up to top_k library papers above min_similarity (cosine, same model
+  # as the filter); the script writer keeps at most one genuine link, or none.
+  min_similarity: 0.80
+  top_k: 3
 
 rerank:
   model: claude-haiku-5-5

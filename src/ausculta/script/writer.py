@@ -12,7 +12,7 @@ import logging
 
 from ..config import Profile, ScriptCfg
 from ..llm import LLMError, RefusalError, call, load_prompt
-from ..models import Paper, Pick, Script, Segment, Turn
+from ..models import Anchor, Paper, Pick, Script, Segment, Turn
 
 log = logging.getLogger(__name__)
 
@@ -38,8 +38,9 @@ def _turns_schema(host_names: list[str]) -> dict:
 def segment_schema(host_names: list[str]) -> dict:
     return {
         "type": "object",
-        "properties": {"title": {"type": "string"}, "turns": _turns_schema(host_names)},
-        "required": ["title", "turns"],
+        "properties": {"title": {"type": "string"}, "turns": _turns_schema(host_names),
+                       "anchor_key": {"type": ["string", "null"]}},
+        "required": ["title", "turns", "anchor_key"],
         "additionalProperties": False,
     }
 
@@ -62,9 +63,37 @@ def _hosts_line(cfg: ScriptCfg) -> str:
     return f"Lead host: {cfg.hosts[0].name}. Second host: {cfg.hosts[1].name}."
 
 
+def anchor_lines(anchors: list[Anchor]) -> list[str]:
+    """Prompt section proposing library papers as anchors (the model keeps 0 or 1)."""
+    if not anchors:
+        return ["", "# The listener's library", "No related paper found: set `anchor_key` to null."]
+    lines = ["", "# Candidate anchors from the listener's Zotero library"]
+    same = [a for a in anchors if a.same_paper]
+    if same:
+        lines.append("This exact paper is already in the listener's library: say so briefly "
+                     "(\"you already have this one in your library\").")
+    others = [a for a in anchors if not a.same_paper]
+    if others:
+        lines.append("Papers from the listener's library that may relate to this one:")
+        for a in others:
+            who = " ".join(x for x in (a.first_author, a.year) if x)
+            lines.append(f"- key {a.zotero_key}: \"{a.title}\"" + (f" ({who})" if who else "")
+                         + (f" — {a.abstract[:600]}" if a.abstract else ""))
+        lines.append(
+            "If, and only if, one of them is genuinely connected (same question, same method, "
+            "a result that confirms or contradicts it), pick the best one: have a host mention it "
+            "in one or two turns as an anchor (\"this connects to the <first author> paper in your "
+            "library on …\"), saying concretely what links or contrasts the two, and set "
+            "`anchor_key` to its key. If the links are superficial, mention none and set "
+            "`anchor_key` to null.")
+    else:
+        lines.append("Set `anchor_key` to null.")
+    return lines
+
+
 def segment_prompt(profile: Profile, paper: Paper, pick: Pick, text: str, method: str,
                    index: int, total: int, previous_title: str | None, words: int,
-                   cfg: ScriptCfg) -> str:
+                   cfg: ScriptCfg, anchors: list[Anchor] | None = None) -> str:
     position = (f"This is paper {index} of {total}." +
                 (f" The previous segment was about: \"{previous_title}\"." if previous_title
                  else " It comes right after the intro."))
@@ -84,6 +113,7 @@ def segment_prompt(profile: Profile, paper: Paper, pick: Pick, text: str, method
         f"Why it was picked for the listener: {pick.why}",
         f"Abstract: {paper.abstract}",
     ]
+    lines += anchor_lines(anchors or [])
     lines += ([f"Full text ({method}):", text] if text
               else ["Full text: not available (abstract only)."])
     return "\n".join(lines)
@@ -118,30 +148,34 @@ def _words(turns: list[Turn]) -> int:
 
 
 def _write_segment(profile, paper, pick, text, method, i, n, prev, words, cfg,
-                   model: str | None = None, tag: str = "") -> Segment:
+                   model: str | None = None, tag: str = "",
+                   anchors: list[Anchor] | None = None) -> Segment:
     hosts = [h.name for h in cfg.hosts]
     model = model or cfg.model
-    res = call(segment_prompt(profile, paper, pick, text, method, i, n, prev, words, cfg),
+    res = call(segment_prompt(profile, paper, pick, text, method, i, n, prev, words, cfg, anchors),
                model=model, effort=cfg.effort,
                fallback_model=cfg.fallback_model if model == cfg.model else None,
                schema=segment_schema(hosts), system_prompt=load_prompt("script"),
                label=f"script:{paper.id}{tag}")
+    valid = {a.zotero_key for a in anchors or [] if not a.same_paper}
+    key = res.data.get("anchor_key")
     seg = Segment(title=res.data["title"], paper_id=paper.id,
-                  turns=[Turn(**t) for t in res.data["turns"]])
+                  turns=[Turn(**t) for t in res.data["turns"]],
+                  anchor_key=key if key in valid else None)
     target = words if text else words // 2
     if _words(seg.turns) < MIN_FRACTION * target:
         raise LLMError(f"segment for {paper.id} too short ({_words(seg.turns)} words)")
     return seg
 
 
-def write_script(profile: Profile, papers: list[tuple[Paper, Pick, str, str]],
+def write_script(profile: Profile, papers: list[tuple[Paper, Pick, str, str, list[Anchor]]],
                  cfg: ScriptCfg, episode_date: str, say=print) -> tuple[Script, list[Pick]]:
     """Return (script, skipped_picks)."""
     n = len(papers)
     per_paper = max(300, (cfg.target_words - INTRO_OUTRO_WORDS) // n)
     segments: list[Segment] = []
     skipped: list[Pick] = []
-    for i, (paper, pick, text, method) in enumerate(papers, 1):
+    for i, (paper, pick, text, method, anchors) in enumerate(papers, 1):
         prev = segments[-1].title if segments else None
         k = len(segments) + 1
         # Attempts, in order: full text with the main model; full text with the
@@ -155,7 +189,7 @@ def write_script(profile: Profile, papers: list[tuple[Paper, Pick, str, str]],
         for a_text, a_method, a_words, a_model, tag in attempts:
             try:
                 seg = _write_segment(profile, paper, pick, a_text, a_method, k, n, prev,
-                                     a_words, cfg, model=a_model, tag=tag)
+                                     a_words, cfg, model=a_model, tag=tag, anchors=anchors)
                 if tag:
                     say(f"[script] {paper.id}: succeeded with attempt '{tag[1:]}'")
                 break
@@ -167,7 +201,7 @@ def write_script(profile: Profile, papers: list[tuple[Paper, Pick, str, str]],
             skipped.append(pick)
             continue
         segments.append(seg)
-        say(f"[script] segment {i}/{n} ({paper.id}): {_words(seg.turns)} words")
+        say(f"[script] segment {i}/{n} ({paper.label}): {_words(seg.turns)} words")
     if not segments:
         raise LLMError("every paper was refused; no script")
 

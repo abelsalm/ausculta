@@ -2,10 +2,11 @@
 
 *Latin: "listen!"*
 
-**ausculta turns the newest arXiv papers in your research area into a personal podcast.**
-Every day it reads what came out, picks the 1–3 papers that matter most *to you*, writes a
-two-host conversation about them (in the style of NotebookLM audio overviews), and turns it
-into a ~15-minute MP3 with a local text-to-speech model.
+**ausculta turns the newest arXiv and bioRxiv papers in your research area into a personal podcast.**
+Every day it reads what came out, picks the 1–3 papers that matter most *to you*, links each one
+to the closest paper of your own Zotero library, writes a two-host conversation about them (in
+the style of NotebookLM audio overviews), and turns it into a ~15-minute MP3 with a local
+text-to-speech model.
 
 It is designed to be **almost free to run**: the filtering and the speech synthesis run locally
 on your CPU, and the two LLM steps go through Claude Code in headless mode, using an existing
@@ -18,15 +19,17 @@ Claude subscription instead of a paid API.
 | Part | Status |
 |---|---|
 | Fetch new papers from arXiv (daily RSS + API fallback for weekends) | ✅ working |
+| Fetch new preprints from bioRxiv (chosen subject areas) | ✅ working |
 | Local embedding filter against your research profile | ✅ working |
 | LLM rerank of the best candidates (Claude Haiku 5.5) | ✅ working |
-| Full text of the picked papers (arXiv HTML, PDF fallback) | ✅ working |
+| Full text of the picked papers (arXiv HTML, PDF fallback; bioRxiv PDF) | ✅ working |
+| Zotero anchors: link each pick to the closest paper of your library | ✅ working |
 | Two-host script (Claude Sonnet 5.5) | ✅ working |
 | Local speech synthesis (Kokoro-82M, CPU) + MP3 with chapters | ✅ working |
 | Automatic daily run (cron / GitHub Actions) | 🔜 next |
 | Private podcast feed (RSS) on free storage → listen in any podcast app | 🔜 next |
 | iOS app (SwiftUI): episode list, player, linked papers, 👍/👎 feedback | 📋 planned |
-| Several podcasts (topics, sources, frequency each); bioRxiv, PubMed, journals | 📋 planned |
+| Several podcasts (topics, sources, frequency each); PubMed, journals | 📋 planned |
 | Ranking that learns from your feedback | 📋 planned |
 
 ---
@@ -34,30 +37,38 @@ Claude subscription instead of a paid API.
 ## How it works
 
 ```
- arXiv ──► fetch ──► filter ──► rerank ──► fulltext ──► script ──► tts ──► assemble ──► episode.mp3
-         ~300–800    local       Claude      arXiv        Claude     Kokoro   ffmpeg      + chapters
-          papers   embeddings    Haiku       HTML/PDF     Sonnet     (CPU)                + episode.json
-                     → 30        → 1–3
+ arXiv  ─┐                                                   Zotero
+ bioRxiv ┴► fetch ──► filter ──► rerank ──► fulltext ──► anchor ──► script ──► tts ──► assemble ──► episode.mp3
+          ~400–900    local       Claude      HTML/PDF    local       Claude     Kokoro   ffmpeg      + chapters
+           papers   embeddings    Haiku                  embeddings  Sonnet     (CPU)                + episode.json
+                      → 30        → 1–3                  → ≤3 cand.  keeps ≤1
 ```
 
-1. **fetch** — today's arXiv announcements for your categories (RSS). arXiv does not announce
+1. **fetch** — today's arXiv announcements for your categories (RSS); arXiv does not announce
    on Friday/Saturday nights, so when the feed is empty it falls back to the arXiv API over the
-   last few days.
+   last few days. Plus bioRxiv's new preprints (first versions only) of your subject areas over
+   the last 2 days, from api.biorxiv.org.
 2. **filter** — every title + abstract is embedded locally with SPECTER (a model trained on
    scientific papers) and compared with your *profile vector* (your key papers + your interests
    text). Keyword and author boosts are added. The top 30 go on. Free.
 3. **rerank** — Claude Haiku 5.5 reads those 30 abstracts with your profile, scores them 0–10
    and picks the 1–3 best, with a sentence on *why it matters for you*. One small call.
-4. **fulltext** — the full text of the picks, from arXiv's HTML rendering (clean sections, math
-   kept as LaTeX), or the PDF if needed.
-5. **script** — Claude Sonnet 5.5 writes a two-host conversation, **one call per paper**, then a
+4. **fulltext** — the full text of the picks: arXiv's HTML rendering (clean sections, math kept
+   as LaTeX) or its PDF; bioRxiv's PDF (its HTML/XML are behind a bot check).
+5. **anchor** — your Zotero library (via Zotero's local API; a read-only copy of its database if
+   Zotero is closed; else the last snapshot) is embedded with the same model, and up to 3 library
+   papers close to each pick are proposed. Embedding similarity alone can't tell a real link from
+   a coincidence (see *Known issues*), so the script writer, who reads the full paper, keeps at most
+   one genuine link — a host then says e.g. *"this connects to the Bryan paper in your library…"* —
+   or none. The chosen anchor is saved in `episode.json`.
+6. **script** — Claude Sonnet 5.5 writes a two-host conversation, **one call per paper**, then a
    short call for the intro and outro. Written for the ear: short sentences, no symbols, acronyms
    expanded, claims grounded in the paper. Target ≈ 15 minutes at a slow pace (≈ 2,100 words).
    If the model's safety classifier refuses a paper (see *Known issues*), that paper is retried
    with the fallback model, then with its abstract only, then skipped — the episode is still made.
-6. **tts** — Kokoro-82M synthesises each turn with its host's voice, slowed down slightly.
+7. **tts** — Kokoro-82M synthesises each turn with its host's voice, slowed down slightly.
    A pronunciation dictionary fixes jargon.
-7. **assemble** — clips are joined with pauses, encoded as a mono MP3 with one chapter per paper.
+8. **assemble** — clips are joined with pauses, encoded as a mono MP3 with one chapter per paper.
 
 ### Cost
 
@@ -83,14 +94,18 @@ pip install -e ".[dev]"
 
 The first run downloads the embedding model (~440 MB) and Kokoro (~330 MB).
 
-Then **edit `config/profile.yaml`**: your interests, arXiv categories and 10–30 key papers.
-This is what makes the podcast yours.
+Then **edit `config/profile.yaml`**: your interests, arXiv categories, bioRxiv subject areas and
+10–30 key papers. This is what makes the podcast yours.
+
+Optional, for Zotero anchors: in Zotero, *Settings → Advanced → "Allow other applications on this
+computer to communicate with Zotero"*, and set `zotero.sqlite_path` in `config/podcast.yaml` (used
+when Zotero is closed). Set `zotero.enabled: false` to turn anchors off.
 
 ## Usage
 
 ```bash
 ausculta run                      # today's episode, all stages
-ausculta run --until rerank       # stop after a stage (fetch, filter, rerank, fulltext, script, tts, assemble)
+ausculta run --until rerank       # stop after a stage (fetch, filter, rerank, fulltext, anchor, script, tts, assemble)
 ausculta run --mode api --lookback 4   # force the API over the last 4 days
 ausculta redo script              # redo the script (and tts + assemble) for today
 ausculta voice "Some text" --speed 0.85   # hear both voices, to tune voices/speed
@@ -106,11 +121,12 @@ exists**. So you can read `ranked.json` or `script.md`, delete what you want red
 | `candidates.json` | all fetched papers |
 | `filtered.json` | top 30 after the embedding filter, with scores |
 | `ranked.json` | the picks with *why*, and the LLM score of all 30 |
-| `fulltext/<id>.txt` | text given to the script writer |
+| `fulltext/<id>.txt` | text given to the script writer (bioRxiv DOIs: `/` → `_`) |
+| `anchors.json` | candidate Zotero papers for each pick, with similarities |
 | `script.json` / `script.md` | the script (structured / readable) |
 | `clips/` | one WAV per spoken turn (TTS resumes from here if interrupted) |
 | `episode.mp3` | the episode, with chapters |
-| `chapters.json`, `episode.json` | chapter times; metadata and paper links (for the feed / app) |
+| `chapters.json`, `episode.json` | chapter times; metadata, paper links and the Zotero anchor used (for the feed / app) |
 
 ---
 
@@ -119,29 +135,34 @@ exists**. So you can read `ranked.json` or `script.md`, delete what you want red
 ```
 ausculta/
 ├── config/
-│   ├── profile.yaml        Your research profile: interests, arXiv categories, key papers,
-│   │                       keyword/author boosts. Drives filtering and reranking.
-│   └── podcast.yaml        One podcast's settings: fetch mode, models and effort, episode length,
-│                           host names and voices, speech speed and pauses, MP3 bitrate.
+│   ├── profile.yaml        Your research profile: interests, arXiv categories, bioRxiv subject
+│   │                       areas, key papers, keyword/author boosts. Drives filtering and reranking.
+│   └── podcast.yaml        One podcast's settings: fetch mode, bioRxiv window, Zotero anchors,
+│                           models and effort, episode length, host names and voices, speech
+│                           speed and pauses, MP3 bitrate.
 ├── src/ausculta/
 │   ├── cli.py              Command line (`ausculta run | redo | voice | usage`).
 │   ├── pipeline.py         Runs the stages in order, saves every intermediate file, skips
 │   │                       stages already done.
 │   ├── config.py           Loads and validates the two YAML files.
-│   ├── models.py           Shared data objects: Paper, Pick, Script (segments → turns).
+│   ├── models.py           Shared data objects: Paper, Pick, Anchor, Script (segments → turns).
 │   ├── store.py            SQLite (data/ausculta.sqlite): papers seen, papers already featured
 │   │                       (never repeated), episodes, cached embeddings.
 │   ├── llm.py              Wrapper around `claude -p` (headless Claude Code): small prompt, no
 │   │                       tools, JSON-schema output, retries, usage log in data/usage.jsonl.
+│   ├── zotero.py           Zotero anchors: loads your library (local API → sqlite copy →
+│   │                       snapshot), embeds it, proposes the closest library papers per pick.
 │   ├── sources/
 │   │   ├── arxiv.py        arXiv RSS + API (rate-limited to 1 request / 3 s), normalised to Paper.
-│   │   └── fulltext.py     Full text from arXiv HTML (math kept as LaTeX), PDF fallback.
+│   │   ├── biorxiv.py      bioRxiv API: new preprints of chosen subject areas, normalised to Paper.
+│   │   └── fulltext.py     Full text: arXiv HTML (math kept as LaTeX) or PDF; bioRxiv PDF.
 │   ├── rank/
 │   │   ├── embed.py        Stage 1: local SPECTER embeddings vs. your profile vector, + boosts.
 │   │   └── rerank.py       Stage 2: Claude Haiku scores 30 abstracts, picks 1–3 with a reason.
 │   ├── script/
 │   │   └── writer.py       One Sonnet call per paper segment + one for intro/outro; refusal
-│   │                       fallback chain (fallback model → abstract only → skip).
+│   │                       fallback chain (fallback model → abstract only → skip); Zotero
+│   │                       anchor candidates in the prompt, the model keeps ≤ 1 (`anchor_key`).
 │   ├── prompts/
 │   │   ├── rerank.md       System prompt of the reranker.
 │   │   └── script.md       System prompt of the script writer (hosts, structure, writing for
@@ -151,8 +172,9 @@ ausculta/
 │   │   └── lexicon.yaml    Pronunciation fixes (respellings or phonemes) for jargon.
 │   └── audio/
 │       └── assemble.py     Joins clips with pauses, encodes MP3 with chapters (ffmpeg).
-├── tests/                  Unit tests (parsing, text extraction, LLM output and refusal
-│                           handling, script fallback chain, audio assembly, prompts).
+├── tests/                  Unit tests (arXiv/bioRxiv parsing, text extraction, LLM output and
+│                           refusal handling, script fallback chain, Zotero matching and
+│                           anchors, audio assembly, prompts).
 │                           No network or LLM calls.
 ├── data/                   (gitignored) database, caches, usage log, episodes.
 ├── CLAUDE.md               Notes for Claude Code when working on this repo.
@@ -173,6 +195,12 @@ ausculta/
 - **Speech synthesis on CPU** runs at ~0.6× real time on an idle machine (a 16-minute episode ≈ 9–10
   minutes). The first full run took 88 minutes while the machine was busy and swapping — to
   investigate (thread count, memory pressure) before scheduling nightly runs.
+- **Zotero anchor similarity:** with SPECTER, a random paper's nearest library paper already has
+  cosine ≈ 0.79 (median; 90th percentile 0.85), and a coincidental match can score higher than a
+  genuine one (measured Dec 2026 on 300 candidates vs. a 214-item library). Hence: embeddings only
+  propose candidates (≥ 0.80, top 3) and the script writer decides.
+- **bioRxiv full text** comes from the PDF (HTML/XML are behind a bot check), so figure captions and
+  page headers may leak into the text given to the script writer.
 - **Weekends:** the RSS feed is empty on Saturday/Sunday; the API fallback covers the last
   `fetch.lookback_days` days.
 

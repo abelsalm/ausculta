@@ -14,7 +14,8 @@ DATA_DIR = REPO_ROOT / "data"
 
 class Profile(BaseModel):
     interests: str
-    categories: list[str]
+    categories: list[str]                       # arXiv categories
+    biorxiv_categories: list[str] = Field(default_factory=list)  # bioRxiv subject areas
     key_papers: list[str] = Field(default_factory=list)
     boost_keywords: list[str] = Field(default_factory=list)
     block_keywords: list[str] = Field(default_factory=list)
@@ -70,6 +71,19 @@ class TtsCfg(BaseModel):
     sample_rate: int = 24000
 
 
+class BiorxivCfg(BaseModel):
+    enabled: bool = True
+    lookback_days: int = 2
+
+
+class ZoteroCfg(BaseModel):
+    enabled: bool = True
+    api_url: str = "http://localhost:23119/api/users/0"
+    sqlite_path: str = "~/Zotero/zotero.sqlite"
+    min_similarity: float = 0.80
+    top_k: int = 3
+
+
 class AudioCfg(BaseModel):
     bitrate: str = "64k"
 
@@ -77,7 +91,9 @@ class AudioCfg(BaseModel):
 class PodcastCfg(BaseModel):
     name: str
     fetch: FetchCfg = FetchCfg()
+    biorxiv: BiorxivCfg = BiorxivCfg()
     filter: FilterCfg = FilterCfg()
+    zotero: ZoteroCfg = ZoteroCfg()
     rerank: RerankCfg = RerankCfg()
     script: ScriptCfg
     tts: TtsCfg = TtsCfg()
