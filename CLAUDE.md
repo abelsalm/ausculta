@@ -44,10 +44,10 @@ weekly `project mappping.canvas` in `Abel/TODO (currently)/`).
   all 3 picks came from bioRxiv: much of the field lives there.
 - **Zotero:** `zotero.py` reads the library (local API at `http://localhost:23119/api/users/0`,
   fallback: copy of `~/snap/zotero-snap/common/Zotero/zotero.sqlite`). Read-only, never modify it.
-- **Key papers** for `config/profile.yaml` → `key_papers` (find arXiv ids; several are journal-only):
-  Tkačik/Dubuis/Petkova/Gregor 2015 (PI, PE, readout precision — arXiv), Dubuis 2013,
-  McGough & Gregor 2024, Petkova 2019, Serra 2025 & 2026, Müller 2019 (PI & tissue scaling),
-  Nitzan 2026 (neighbourhood-informed PI), Gottardo 2023 (MaxSpin), Tkačik 2008.
+- **Key papers:** `config/profile.yaml` → `key_papers` (DOIs or arXiv ids) mirrors the "key
+  papers" list of the Obsidian note `Imagine/current important/Bibliography/Bibliography.md`
+  (14 papers, Dec 2026: methods and theory, not only data). When the user updates that note,
+  update the YAML (and delete their entries from `data/key_papers.json` only if a DOI changed).
 - **Script level:** do not assume strong maths. The hosts should define every quantity in words
   when it first appears (what it measures, intuition) and give the biological context; going
   into the method's details is welcome, as long as each step is explained.

@@ -64,19 +64,39 @@ def clear_from(ep_dir: Path, stage: str) -> None:
                 p.unlink()
 
 
-def key_papers(profile: Profile) -> list[Paper]:
-    """Metadata of the profile's key papers, cached in data/key_papers.json."""
-    from .sources import arxiv
+def key_paper_ids(profile: Profile) -> list[str]:
+    """Key papers as ids: arXiv ids as given, DOIs normalised ('10.x/y', lower-case)."""
+    from .sources import doi
+    return [doi.normalize(k) if doi.is_doi(k) else k for k in profile.key_papers]
 
+
+def key_papers(profile: Profile, zotero_cfg=None, say=print) -> list[Paper]:
+    """Metadata of the profile's key papers (arXiv ids or DOIs), cached in data/key_papers.json."""
+    from .sources import arxiv, doi
+
+    ids = key_paper_ids(profile)
     cache = DATA_DIR / "key_papers.json"
     cached = {p["id"]: Paper(**p) for p in _read_json(cache)} if cache.exists() else {}
-    missing = [i for i in profile.key_papers if i not in cached]
+    missing = [i for i in ids if i not in cached]
     if missing:
-        for p in arxiv.fetch_by_ids(missing):
+        dois = [i for i in missing if doi.is_doi(i)]
+        arxiv_ids = [i for i in missing if not doi.is_doi(i)]
+        for p in arxiv.fetch_by_ids(arxiv_ids) if arxiv_ids else []:
             cached[p.id] = p
+        if dois:
+            items = []
+            if zotero_cfg is not None and zotero_cfg.enabled:
+                from . import zotero
+                items = zotero.load_library(zotero_cfg, say=say)
+            for p in doi.fetch_by_dois(dois, items):
+                cached[p.id] = p
         DATA_DIR.mkdir(parents=True, exist_ok=True)
         _write_json(cache, [p.model_dump() for p in cached.values()])
-    return [cached[i] for i in profile.key_papers if i in cached]
+    found = [cached[i] for i in ids if i in cached]
+    if len(found) < len(ids):
+        say(f"[filter] {len(ids) - len(found)} key paper(s) not found: "
+            f"{', '.join(i for i in ids if i not in cached)}")
+    return found
 
 
 def top10_markdown(episode: str, top: list[TopEntry], papers: dict[str, ScoredPaper]) -> str:
@@ -148,11 +168,12 @@ def run(profile: Profile, cfg: PodcastCfg, episode: str | None = None,
     # 2. Embedding filter ─────────────────────────────────────────────────
     if not (ep / "filtered.json").exists():
         from .rank import embed
-        kp = key_papers(profile)
+        kp = key_papers(profile, cfg.zotero, say)
         say(f"[filter] profile from {len(kp)} key papers + interests; "
             f"scoring {len(papers)} papers with {cfg.filter.embedding_model}")
         featured = store.featured_ids()
-        pool = [p for p in papers if p.id not in featured and p.id not in profile.key_papers]
+        kp_ids = set(key_paper_ids(profile))
+        pool = [p for p in papers if p.id not in featured and p.id.lower() not in kp_ids]
         scored = embed.score(pool, profile, kp, cfg.filter, store)[: cfg.filter.keep_top]
         _write_json(ep / "filtered.json", [p.model_dump() for p in scored])
         say(f"[filter] kept top {len(scored)} (best score {scored[0].score:.3f})" if scored

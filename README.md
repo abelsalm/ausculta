@@ -105,7 +105,8 @@ pip install -e ".[dev]"
 The first run downloads the embedding model (~440 MB) and Kokoro (~330 MB).
 
 Then **edit `config/profile.yaml`**: your interests, arXiv categories, bioRxiv subject areas and
-10–30 key papers. This is what makes the podcast yours.
+10–30 key papers (arXiv ids or DOIs; abstracts come from your Zotero library, else bioRxiv or
+Semantic Scholar). This is what makes the podcast yours.
 
 Optional, for Zotero anchors: in Zotero, *Settings → Advanced → "Allow other applications on this
 computer to communicate with Zotero"*, and set `zotero.sqlite_path` in `config/podcast.yaml` (used
@@ -166,6 +167,8 @@ ausculta/
 │   ├── sources/
 │   │   ├── arxiv.py        arXiv RSS + API (rate-limited to 1 request / 3 s), normalised to Paper.
 │   │   ├── biorxiv.py      bioRxiv API: new preprints of chosen subject areas, normalised to Paper.
+│   │   ├── doi.py          Title + abstract of a key paper given by DOI (Zotero → bioRxiv →
+│   │   │                   Semantic Scholar).
 │   │   └── fulltext.py     Full text: arXiv HTML (math kept as LaTeX) or PDF; bioRxiv PDF.
 │   ├── rank/
 │   │   ├── embed.py        Stage 1: local SPECTER embeddings vs. your profile vector, + boosts.

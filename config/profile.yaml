@@ -1,16 +1,44 @@
 # ─────────────────────────────────────────────────────────────────────────────
 # Your research profile — the single most important input of ausculta.
 # It drives (1) the local embedding filter and (2) the LLM reranking.
-# Everything below is a PLACEHOLDER: replace it with your own content.
+# Written Dec 2026 from your Obsidian notes, your Zotero library and what you told
+# Claude Code. Edit freely.
 # ─────────────────────────────────────────────────────────────────────────────
 
-# Who you are and what you care about, in plain words (a few sentences).
-# The reranker reads this verbatim, so be specific: methods, systems, questions.
+# Who you are and what you care about, in plain words.
+# The reranker reads this verbatim (and it is embedded for the filter).
 interests: |
-  PLACEHOLDER — I am a PhD student in applied mathematics and machine learning
-  working on molecular biology. I am interested in machine learning for
-  protein structure and function, generative models for molecules, and
-  probabilistic methods for single-cell and spatial omics data.
+  First-year PhD student (applied maths and machine learning background) working on
+  "positional information in complex tissues": morphogenesis and the spatial organisation
+  of tissues, studied mostly with high-resolution spatial transcriptomics (MERFISH,
+  Stereo-seq, Xenium...). The project is broadly about modelling transcriptomics in space.
+
+  Current focus: positional information (the mutual information I(X;G) between a cell's
+  position and its gene expression) and positional error, in complex tissues measured as
+  single slices with few or no replicates and no canonical coordinates, where the classical
+  small-noise / Fisher-information approach of the Drosophila gap-gene work fails. Methods:
+  mutual-information estimators and variational bounds, classifier-based tests, Fano bounds,
+  information as a function of spatial resolution, estimating P(gene expression | position)
+  from cell neighbourhoods, cell-type decompositions.
+
+  Next, as a chain built on that: spatial domains (piecewise-smooth expression with
+  gradients, Mumford-Shah-like models), spatial reconstruction and cell-position prediction
+  (LUNA, NovoSpaRc-like mapping, slice alignment, generating missing tissue), spatial
+  transcriptomics through time (trajectories and dynamics from snapshots, regeneration,
+  tissue scaling), and perturbations read out in space (perturbation-response prediction,
+  niches).
+
+  Tools I like: optimal transport (including unbalanced OT), flow matching, diffusion models,
+  MCMC, information theory, spatial statistics. I am wary of big black-box deep models on small
+  biological datasets (I diagnosed overfitting in LUNA), so principled and interpretable
+  models, honest evaluation and good baselines matter to me.
+
+  Also interested in: morphogens and the physics of development, pattern formation, collective
+  cell motion, spatially variable genes, niches and cell-cell communication, and new spatial
+  datasets, especially with a time dimension, many replicates of the same tissue, or
+  perturbations (wound healing, injury and regeneration, CRISPR knock-outs, drugs).
+  Not interested in: general computer vision, 3D point clouds, protein structure design,
+  clinical or diagnostic applications.
 
 # arXiv categories to follow (https://arxiv.org/category_taxonomy).
 # Chosen from your whole Zotero library (Dec 2026): the categories of its 34 arXiv
@@ -47,19 +75,48 @@ biorxiv_categories:
   - systems biology
   - biophysics
 
-# 10–30 papers that represent your research best (yours, or ones you love).
-# Use arXiv ids (e.g. "2106.15214"). Their abstracts are fetched automatically
-# and embedded to build your profile vector.
+# Papers that represent your research best: arXiv ids ("2302.00482") or DOIs
+# ("10.1534/genetics.114.171850"). Titles and abstracts are taken from your Zotero library,
+# else bioRxiv or Semantic Scholar, and embedded to build your profile vector.
+# Source: "key papers" in Obsidian, Imagine/current important/Bibliography/Bibliography.md.
 key_papers:
-  - "2203.17003"  # PLACEHOLDER example (equivariant diffusion for 3D molecules)
-  - "2302.02277"  # PLACEHOLDER example (SE(3) diffusion for protein backbones)
+  - "10.1534/genetics.114.171850"     # Tkačik et al. 2015 — PI, positional error and readout precision
+  - "10.1101/2025.02.13.638045"       # LUNA — tissue reassembly with generative AI
+  - "10.64898/2026.04.15.718553"      # Serra 2026 — PI and information flows in dynamic tissues
+  - "10.1103/PRXLife.2.013016"        # McGough & Gregor 2024 — finding the last bits of PI
+  - "10.1038/s41592-025-02855-4"      # STORIES — cell fate landscapes from ST with optimal transport
+  - "10.1101/gr.277670.123"           # Partial alignment of multislice ST data (PASTE2)
+  - "10.1038/s41596-021-00573-7"      # NovoSpaRc — spatial reconstruction with optimal transport
+  - "10.1101/2025.11.08.686890"       # CONCERT — niche-aware perturbation responses in ST
+  - "10.1093/bioinformatics/btaf254"  # GASTON-Mix — spatial gradients and domains
+  - "10.1016/j.crmeth.2023.100507"    # MaxSpin — information-theoretic spatially varying genes
+  - "10.1016/j.cels.2022.09.002"      # Belayer — discrete + continuous spatial variation
+                                      #   (the note links the code's Zenodo DOI; this is the paper)
+  - "10.1101/2025.11.24.690239"       # MIMYR — generative modelling of missing tissue in ST
+  - "10.64898/2026.11.13.766464"      # Spectrast — multiscale spatial statistics for ST
+  - "2302.00482"                      # Tong et al. — flow matching with minibatch OT
+                                      #   (the note links OpenReview; this is its arXiv id)
 
-# Optional: papers whose title/abstract contains these words get a boost…
+# Papers whose title/abstract contains these phrases get a small boost (+0.05 each)…
 boost_keywords:
-  - protein
-  - single-cell
+  - spatial transcriptom
+  - positional information
+  - positional error
+  - morphogen
+  - spatial domain
+  - optimal transport
+  - mutual information
+  - spatially variable gene
+  - tissue regeneration
 # …or are dropped entirely.
 block_keywords: []
 
-# Optional: authors you always want to hear about (substring match).
-follow_authors: []
+# Authors you always want to hear about (substring of the author list; +0.15).
+follow_authors:
+  - Tkačik
+  - Tkacik
+  - Thomas Gregor
+  - Gregor, T
+  - Nitzan
+  - Cantini
+  - Bialek

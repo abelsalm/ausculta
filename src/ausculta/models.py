@@ -20,7 +20,7 @@ class Paper(BaseModel):
     url: str                     # abstract page
     pdf_url: str | None = None
     published: str | None = None  # ISO date
-    source: str = "arxiv"        # arxiv | biorxiv
+    source: str = "arxiv"        # arxiv | biorxiv | doi (key papers)
     announce_type: str | None = None  # new | cross | replace
 
     @property
@@ -30,7 +30,8 @@ class Paper(BaseModel):
 
     @property
     def label(self) -> str:
-        return f"arXiv:{self.id}" if self.source == "arxiv" else f"bioRxiv doi:{self.id}"
+        return {"arxiv": f"arXiv:{self.id}", "biorxiv": f"bioRxiv doi:{self.id}"}.get(
+            self.source, f"doi:{self.id}")
 
 
 class Anchor(BaseModel):
