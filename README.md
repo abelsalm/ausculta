@@ -192,9 +192,9 @@ ausculta/
   abstract only, then skipped. Refused calls are marked `"refused": true` in `data/usage.jsonl`.
 - **Embedding on CPU** takes ~2 min for ~300 new papers the first time; embeddings are cached
   in SQLite, so papers are never embedded twice.
-- **Speech synthesis on CPU** runs at ~0.6× real time on an idle machine (a 16-minute episode ≈ 9–10
-  minutes). The first full run took 88 minutes while the machine was busy and swapping — to
-  investigate (thread count, memory pressure) before scheduling nightly runs.
+- **Speech synthesis on CPU** runs at ~0.6–0.7× real time: a 16.6-minute episode took 11 minutes
+  (Dec 2026). One early run took 88 minutes while the machine was busy and swapping, so schedule
+  nightly runs when the machine is otherwise idle.
 - **Zotero anchor similarity:** with SPECTER, a random paper's nearest library paper already has
   cosine ≈ 0.79 (median; 90th percentile 0.85), and a coincidental match can score higher than a
   genuine one (measured Dec 2026 on 300 candidates vs. a 214-item library). Hence: embeddings only
