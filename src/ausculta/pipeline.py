@@ -4,6 +4,7 @@ data/episodes/<episode>/
     candidates.json   all fetched papers
     filtered.json     top candidates after the embedding filter (with scores)
     ranked.json       LLM picks (+ why) and the LLM score of every candidate
+    top10.md          the 10 best candidates: 2-sentence summary + why chosen / not chosen
     anchors.json      closest paper of your Zotero library to each pick
     fulltext/<id>.txt full text of each pick
     script.json       the script (structured) — script.md is a readable copy
@@ -25,7 +26,7 @@ from datetime import date
 from pathlib import Path
 
 from .config import DATA_DIR, PodcastCfg, Profile
-from .models import Anchor, Paper, Pick, Script, ScoredPaper
+from .models import Anchor, Paper, Pick, Script, ScoredPaper, TopEntry
 from .store import Store
 
 log = logging.getLogger(__name__)
@@ -34,7 +35,7 @@ STAGES = ["fetch", "filter", "rerank", "fulltext", "anchor", "script", "tts", "a
 STAGE_OUTPUTS = {
     "fetch": ["candidates.json"],
     "filter": ["filtered.json"],
-    "rerank": ["ranked.json"],
+    "rerank": ["ranked.json", "top10.md"],
     "fulltext": ["fulltext"],
     "anchor": ["anchors.json"],
     "script": ["script.json", "script.md"],
@@ -75,6 +76,23 @@ def key_papers(profile: Profile) -> list[Paper]:
         DATA_DIR.mkdir(parents=True, exist_ok=True)
         _write_json(cache, [p.model_dump() for p in cached.values()])
     return [cached[i] for i in profile.key_papers if i in cached]
+
+
+def top10_markdown(episode: str, top: list[TopEntry], papers: dict[str, ScoredPaper]) -> str:
+    """Readable digest of the day's 10 best candidates (picked ones first)."""
+    lines = [f"# Top 10 — {episode}", "",
+             "The papers picked for the episode, then the closest runners-up. "
+             "Score = reranker relevance (0–10).", ""]
+    for i, t in enumerate(top, 1):
+        p = papers.get(t.id)
+        mark = "🎧 **picked**" if t.picked else "not picked"
+        src = f"{p.label}" if p else t.id
+        link = f" — [link]({p.url})" if p and p.url else ""
+        lines += [f"## {i}. {t.title}", "",
+                  f"{mark} · score {t.score:.0f}/10 · {src}{link}", "",
+                  t.summary, "",
+                  f"*{'Why chosen' if t.picked else 'Why not chosen'}:* {t.reason or '—'}", ""]
+    return "\n".join(lines)
 
 
 def script_to_markdown(script: Script) -> str:
@@ -148,8 +166,10 @@ def run(profile: Profile, cfg: PodcastCfg, episode: str | None = None,
     if not (ep / "ranked.json").exists():
         from .rank import rerank
         say(f"[rerank] {len(filtered)} abstracts → {cfg.rerank.model} (effort {cfg.rerank.effort})")
-        picks, scores, res = rerank.rerank(profile, filtered, cfg.rerank)
-        _write_json(ep / "ranked.json", {"picks": [p.model_dump() for p in picks], "scores": scores})
+        picks, scores, top, res = rerank.rerank(profile, filtered, cfg.rerank)
+        _write_json(ep / "ranked.json", {"picks": [p.model_dump() for p in picks], "scores": scores,
+                                         "top": [t.model_dump() for t in top]})
+        (ep / "top10.md").write_text(top10_markdown(ep.name, top, {p.id: p for p in filtered}))
         say(f"[rerank] {len(picks)} picks in {res.duration_s}s")
         for p in picks:
             say(f"    • {p.relevance:.0f}/10  {p.title}")

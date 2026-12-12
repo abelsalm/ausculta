@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import re
+
 from ..config import Profile, RerankCfg
 from ..llm import LLMResult, call, load_prompt
-from ..models import Pick, ScoredPaper
+from ..models import Pick, ScoredPaper, TopEntry
+
+TOP_N = 10
 
 SCHEMA = {
     "type": "object",
@@ -27,8 +31,18 @@ SCHEMA = {
                 "additionalProperties": False,
             },
         },
+        "top": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {"n": {"type": "integer"}, "summary": {"type": "string"},
+                               "reason": {"type": "string"}},
+                "required": ["n", "summary", "reason"],
+                "additionalProperties": False,
+            },
+        },
     },
-    "required": ["scores", "picks"],
+    "required": ["scores", "picks", "top"],
     "additionalProperties": False,
 }
 
@@ -38,7 +52,8 @@ def build_prompt(profile: Profile, candidates: list[ScoredPaper], n_pick: int) -
         "# Researcher profile",
         profile.interests.strip(),
         "",
-        f"# Task\nScore all {len(candidates)} candidates, then pick up to {n_pick} for today's episode.",
+        f"# Task\nScore all {len(candidates)} candidates, pick up to {n_pick} for today's episode, "
+        f"then fill `top` for the {min(TOP_N, len(candidates))} highest-scored candidates.",
         "",
         "# Candidates",
     ]
@@ -48,9 +63,36 @@ def build_prompt(profile: Profile, candidates: list[ScoredPaper], n_pick: int) -
     return "\n".join(lines)
 
 
+def _first_sentences(text: str, n: int = 2) -> str:
+    return " ".join(re.split(r"(?<=[.!?])\s+", text.strip())[:n])
+
+
+def build_top(candidates: list[ScoredPaper], picks: list[Pick], scores: dict[str, float],
+              entries: list[dict]) -> list[TopEntry]:
+    """The 10 best-scored candidates (picks first), with the model's summaries and reasons.
+
+    Missing entries fall back to the first two sentences of the abstract.
+    """
+    by_n = {i: p for i, p in enumerate(candidates, 1)}
+    text = {by_n[e["n"]].id: e for e in entries if e.get("n") in by_n}
+    picked = [pk.id for pk in picks]
+    rest = sorted((p for p in candidates if p.id not in picked),
+                  key=lambda p: (scores.get(p.id, 0.0), p.score), reverse=True)
+    by_id = {p.id: p for p in candidates}
+    chosen = [by_id[i] for i in picked if i in by_id] + rest
+    top = []
+    for p in chosen[:TOP_N]:
+        e = text.get(p.id, {})
+        top.append(TopEntry(id=p.id, title=p.title, score=scores.get(p.id, 0.0),
+                            picked=p.id in picked,
+                            summary=e.get("summary") or _first_sentences(p.abstract),
+                            reason=e.get("reason", "")))
+    return top
+
+
 def rerank(profile: Profile, candidates: list[ScoredPaper], cfg: RerankCfg
-           ) -> tuple[list[Pick], dict[str, float], LLMResult]:
-    """Return (picks, all_scores_by_id, raw_result)."""
+           ) -> tuple[list[Pick], dict[str, float], list[TopEntry], LLMResult]:
+    """Return (picks, all_scores_by_id, top10, raw_result)."""
     result = call(
         build_prompt(profile, candidates, cfg.pick),
         model=cfg.model, effort=cfg.effort, schema=SCHEMA,
@@ -65,4 +107,5 @@ def rerank(profile: Profile, candidates: list[ScoredPaper], cfg: RerankCfg
             continue
         seen.add(p.id)
         picks.append(Pick(id=p.id, title=p.title, relevance=scores.get(p.id, 0.0), why=pk["why"]))
-    return picks[: cfg.pick], scores, result
+    picks = picks[: cfg.pick]
+    return picks, scores, build_top(candidates, picks, scores, result.data.get("top", [])), result

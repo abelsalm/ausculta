@@ -52,7 +52,9 @@ Claude subscription instead of a paid API.
    scientific papers) and compared with your *profile vector* (your key papers + your interests
    text). Keyword and author boosts are added. The top 30 go on. Free.
 3. **rerank** — Claude Haiku 5.5 reads those 30 abstracts with your profile, scores them 0–10
-   and picks the 1–3 best, with a sentence on *why it matters for you*. One small call.
+   and picks the 1–3 best, with a sentence on *why it matters for you*. In the same call it writes
+   `top10.md`: the 10 best-scored papers (picks first), each with a two-sentence summary and one
+   sentence on why it was chosen, or why it came close but was not. One small call.
 4. **fulltext** — the full text of the picks: arXiv's HTML rendering (clean sections, math kept
    as LaTeX) or its PDF; bioRxiv's PDF (its HTML/XML are behind a bot check).
 5. **anchor** — your Zotero library (via Zotero's local API; a read-only copy of its database if
@@ -121,6 +123,7 @@ exists**. So you can read `ranked.json` or `script.md`, delete what you want red
 | `candidates.json` | all fetched papers |
 | `filtered.json` | top 30 after the embedding filter, with scores |
 | `ranked.json` | the picks with *why*, and the LLM score of all 30 |
+| `top10.md` | the day's 10 best papers: 2-sentence summary + why chosen / why not, with links |
 | `fulltext/<id>.txt` | text given to the script writer (bioRxiv DOIs: `/` → `_`) |
 | `anchors.json` | candidate Zotero papers for each pick, with similarities |
 | `script.json` / `script.md` | the script (structured / readable) |
@@ -158,7 +161,8 @@ ausculta/
 │   │   └── fulltext.py     Full text: arXiv HTML (math kept as LaTeX) or PDF; bioRxiv PDF.
 │   ├── rank/
 │   │   ├── embed.py        Stage 1: local SPECTER embeddings vs. your profile vector, + boosts.
-│   │   └── rerank.py       Stage 2: Claude Haiku scores 30 abstracts, picks 1–3 with a reason.
+│   │   └── rerank.py       Stage 2: Claude Haiku scores 30 abstracts, picks 1–3 with a reason,
+│   │                       and summarises the top 10 (→ top10.md).
 │   ├── script/
 │   │   └── writer.py       One Sonnet call per paper segment + one for intro/outro; refusal
 │   │                       fallback chain (fallback model → abstract only → skip); Zotero

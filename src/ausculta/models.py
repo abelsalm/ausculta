@@ -59,6 +59,17 @@ class Pick(BaseModel):
     why: str                     # one or two sentences, addressed to the listener
 
 
+class TopEntry(BaseModel):
+    """One of the day's 10 best-scored candidates, for the top-10 digest."""
+
+    id: str
+    title: str
+    score: float                 # reranker score, 0–10
+    picked: bool
+    summary: str                 # two sentences
+    reason: str                  # why chosen / why close but not chosen
+
+
 class Turn(BaseModel):
     speaker: str                 # host name
     text: str
