@@ -58,9 +58,27 @@ script:
 tts:
   lang_code: a          # Kokoro: a = American English, b = British English
   speed: 0.88           # < 1.0 = slower speech
-  pause_between_turns: 0.45   # seconds
-  pause_between_sections: 1.2 # seconds (between papers)
+  pace_factors: {slow: 0.95, normal: 1.0, lively: 1.05}  # per-turn pace chosen by the writer
+  speed_jitter: 0.02          # ± random speed change per turn
+  # Pauses (seconds) depend on context, each with a small random jitter:
+  pause_between_turns: 0.42   # normal hand-over
+  pause_after_question: 0.28
+  pause_after_reaction: 0.2   # after a short reaction ("Mm-hm.", "Right.")
+  pause_same_speaker: 0.35
+  pause_between_sections: 1.2 # between papers
+  pause_jitter: 0.07
+  reaction_overlap: 0.12      # a short reaction starts slightly before the other host ends
+  reaction_max_words: 3
   sample_rate: 24000
 
 audio:
-  bitrate: 64k          # mono MP3
+  bitrate: 96k          # stereo MP3
+  stereo_pan: 0.18      # hosts slightly left / right
+  compress: true        # gentle compressor on the voices
+  reverb: true          # very light shared room on the voices
+  loudness_lufs: -16    # podcast loudness standard
+  ambience:             # background, generated (no audio files)
+    enabled: true
+    room_db: -42        # room tone, dB below the speech level
+    fire_db: -31        # light crackling fire, dB below the speech level (raise to hear it more)
+    fade_s: 3

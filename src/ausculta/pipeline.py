@@ -28,6 +28,7 @@ from pathlib import Path
 from .config import DATA_DIR, PodcastCfg, Profile
 from .models import Anchor, Paper, Pick, Script, ScoredPaper, TopEntry
 from .store import Store
+from .tts.markup import display
 
 log = logging.getLogger(__name__)
 
@@ -99,7 +100,7 @@ def script_to_markdown(script: Script) -> str:
     out = [f"# {script.episode_title}", "", script.summary, ""]
     for seg in script.segments:
         out += [f"## {seg.title}" + (f"  ({seg.paper_id})" if seg.paper_id else ""), ""]
-        out += [f"**{t.speaker}:** {t.text}" for t in seg.turns]
+        out += [f"**{t.speaker}:** {display(t.text)}" for t in seg.turns]
         out.append("")
     out.append(f"_{script.word_count()} words_")
     return "\n".join(out)

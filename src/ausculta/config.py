@@ -66,8 +66,16 @@ class ScriptCfg(BaseModel):
 class TtsCfg(BaseModel):
     lang_code: str = "a"
     speed: float = 0.88
-    pause_between_turns: float = 0.45
+    pace_factors: dict[str, float] = {"slow": 0.95, "normal": 1.0, "lively": 1.05}
+    speed_jitter: float = 0.02          # ± random speed change per turn (fraction)
+    pause_between_turns: float = 0.42
+    pause_after_question: float = 0.28
+    pause_after_reaction: float = 0.2   # after a short reaction ("Mm-hm.")
+    pause_same_speaker: float = 0.35
     pause_between_sections: float = 1.2
+    pause_jitter: float = 0.07          # ± random seconds on every pause
+    reaction_overlap: float = 0.12      # a short reaction starts this early (seconds)
+    reaction_max_words: int = 3
     sample_rate: int = 24000
 
 
@@ -84,8 +92,20 @@ class ZoteroCfg(BaseModel):
     top_k: int = 3
 
 
+class AmbienceCfg(BaseModel):
+    enabled: bool = True
+    room_db: float = -42.0      # room tone level, dB relative to the speech level
+    fire_db: float = -31.0      # crackling fire level, dB relative to the speech level
+    fade_s: float = 3.0
+
+
 class AudioCfg(BaseModel):
-    bitrate: str = "64k"
+    bitrate: str = "96k"
+    stereo_pan: float = 0.18    # hosts placed slightly left / right (0 = mono centre)
+    compress: bool = True       # gentle compressor on the voices
+    reverb: bool = True         # very light shared room reverb on the voices
+    loudness_lufs: float = -16.0
+    ambience: AmbienceCfg = AmbienceCfg()
 
 
 class PodcastCfg(BaseModel):

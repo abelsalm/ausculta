@@ -65,6 +65,10 @@ weekly `project mappping.canvas` in `Abel/TODO (currently)/`).
 - Minimise Claude usage while developing: rerun only the stage you need (`ausculta redo <stage>`,
   or delete one file in `data/episodes/<date>/`). Never rerun `script` just to test TTS/assembly.
 - Prompts live in `src/ausculta/prompts/*.md`; schemas next to the code that uses them.
+- Script turns may carry speech markup (`*word*`, `{word|/phonemes/}`, see `tts/markup.py`):
+  use `turn.plain` for word counts and prompts, `markup.display()` for script.md.
+- Audio changes (pauses, ambience, ffmpeg chain) can be tested for free by reassembling
+  existing clips; never regenerate the script or the clips for that.
 - arXiv API: at most 1 request / 3 s (enforced in `sources/arxiv.py`).
 - `data/` is gitignored. Commit locally; push only when the user says so.
 - Tests (`pytest`) must not hit the network or call Claude.

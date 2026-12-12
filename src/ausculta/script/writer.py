@@ -28,8 +28,9 @@ def _turns_schema(host_names: list[str]) -> dict:
             "properties": {
                 "speaker": {"type": "string", "enum": host_names},
                 "text": {"type": "string"},
+                "pace": {"type": "string", "enum": ["slow", "normal", "lively"]},
             },
-            "required": ["speaker", "text"],
+            "required": ["speaker", "text", "pace"],
             "additionalProperties": False,
         },
     }
@@ -137,14 +138,14 @@ def wrap_prompt(profile: Profile, segments: list[Segment], episode_date: str,
     ]
     for i, seg in enumerate(segments, 1):
         lines.append(f"\n## Segment {i}: {seg.title}")
-        lines += [f"{t.speaker}: {t.text}" for t in seg.turns]
+        lines += [f"{t.speaker}: {t.plain}" for t in seg.turns]
     if skipped:
         lines += ["", "(Do not mention papers other than those above.)"]
     return "\n".join(lines)
 
 
 def _words(turns: list[Turn]) -> int:
-    return sum(len(t.text.split()) for t in turns)
+    return sum(len(t.plain.split()) for t in turns)
 
 
 def _write_segment(profile, paper, pick, text, method, i, n, prev, words, cfg,

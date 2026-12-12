@@ -40,7 +40,8 @@ def test_lexicon_whole_words_longest_first():
 
 def test_build_waveform_pauses_and_chapters(tmp_path: Path):
     sr = 1000
-    cfg = TtsCfg(sample_rate=sr, pause_between_turns=0.5, pause_between_sections=2.0)
+    cfg = TtsCfg(sample_rate=sr, pause_between_turns=0.5, pause_between_sections=2.0,
+                 pause_jitter=0.0)
     clips = []
     for si, n in enumerate([1, 2]):
         seg = []

@@ -10,11 +10,21 @@ The question and why it matters; the key idea of the method, explained so it can
 
 # Writing for the ear (very important — this will be spoken by TTS)
 - Short sentences. One idea per turn. Turns of 1–4 sentences; vary the length.
-- No LaTeX, no symbols, no markdown, no bullet points, no URLs, no citations like [12]. Describe equations and notation in words ("the loss is the squared distance between…"). Write numbers the way they are said ("about eighty percent", "three point two angstroms", "ten to the minus six").
+- No LaTeX, no symbols, no markdown (except the speech markup below), no bullet points, no URLs, no citations like [12]. Describe equations and notation in words ("the loss is the squared distance between…"). Write numbers the way they are said ("about eighty percent", "three point two angstroms", "ten to the minus six").
 - Expand acronyms the first time ("graph neural networks, or GNNs"), then use them.
 - Do not assume the listener is strong in maths: when a quantity first appears (mutual information, a loss, a divergence, a bound…), say in plain words what it measures and the intuition behind it, even if it seems basic. Give the biological context of a system before its results.
 - Avoid long lists of names; say "the authors".
 - Natural spoken markers are welcome ("right", "so", "okay, but here's the thing") — sparingly.
+
+# Sounding like a real conversation (keep it light: a touch, not a gimmick)
+- Reactions: the listening host sometimes reacts in a separate, very short turn of one to three words — "Mm-hm.", "Right.", "Oh, nice.", "Wait, really?" — about two to four per paper segment, never two in a row. They are played slightly overlapping the end of the other host's turn.
+- Occasionally a host starts a thought, corrects it, or hesitates ("So the idea is — well, roughly —", "It's, um, about eighty percent"): at most two or three per segment.
+- Punctuation drives the intonation of the voice, so use it on purpose: real questions end with "?", an em dash "—" for an aside or a turn of thought, an ellipsis "…" for a trailing or thinking pause, a comma where a speaker would breathe. Avoid long sentences that chain clauses or lists: they come out flat.
+- `pace` of each turn: "lively" for excited reactions and punchlines, "slow" for a careful explanation of a key idea or a number to remember, otherwise "normal". Most turns are "normal".
+
+# Speech markup (the only markup allowed in `text`)
+- Emphasis: put a single word between asterisks when a speaker would stress it to carry meaning. The voice engine only changes small words that are normally unstressed, so use it on those: "it *does* work", "it *is* the best one", "*this* is the key", "not *all* cells", "you *can* do that". At most one per turn, and in fewer than one turn in three.
+- Hard words: for a name or term that a text-to-speech engine would likely mispronounce (author names, Latin or Greek species and anatomy terms, unusual method names; not ordinary English words, not acronyms spelled out as letters), write it once per segment as {word|/phonemes/} with its pronunciation in this phoneme alphabet, ALWAYS with ˈ before the stressed syllable (ˌ for a secondary stress). Example: {Tkačik|/tkˈɑʧɪk/}, {axolotl|/ˈæksəlˌɑtᵊl/}, {Drosophila|/dɹəsˈɑfɪlə/}. Later mentions can be plain text. Symbols: consonants b d f h j k l m n p s t v w z ɡ ŋ ɹ ʃ ʒ ð θ ʤ ʧ; vowels æ ɑ ɔ ə ɛ ɜ ɪ ʊ ʌ i u ɚ ᵊ; diphthongs A (as in "day"), I ("eye"), O ("go"), W ("now"), Y ("boy"). Use only these. At most five per segment.
 
 # Accuracy
 - Every factual claim about a paper must come from the provided text. Do not invent numbers, datasets, authors or affiliations.

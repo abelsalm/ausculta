@@ -72,7 +72,13 @@ class TopEntry(BaseModel):
 
 class Turn(BaseModel):
     speaker: str                 # host name
-    text: str
+    text: str                    # may hold speech markup, see tts/markup.py
+    pace: str = "normal"         # slow | normal | lively → small speed change in TTS
+
+    @property
+    def plain(self) -> str:
+        from .tts.markup import plain
+        return plain(self.text)
 
 
 class Segment(BaseModel):
@@ -90,4 +96,4 @@ class Script(BaseModel):
     segments: list[Segment]
 
     def word_count(self) -> int:
-        return sum(len(t.text.split()) for s in self.segments for t in s.turns)
+        return sum(len(t.plain.split()) for s in self.segments for t in s.turns)

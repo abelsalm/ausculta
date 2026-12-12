@@ -7,7 +7,7 @@ joins the clips with pauses.
 
 from __future__ import annotations
 
-import re
+import zlib
 from pathlib import Path
 
 import numpy as np
@@ -15,7 +15,8 @@ import soundfile as sf
 import yaml
 
 from ..config import ScriptCfg, TtsCfg
-from ..models import Script
+from ..models import Script, Turn
+from .markup import to_tts
 
 LEXICON_PATH = Path(__file__).parent / "lexicon.yaml"
 
@@ -28,10 +29,14 @@ def load_lexicon(path: Path = LEXICON_PATH) -> dict[str, str]:
 
 
 def apply_lexicon(text: str, lexicon: dict[str, str]) -> str:
-    # Longest keys first so "GNNs" is replaced before "GNN".
-    for word in sorted(lexicon, key=len, reverse=True):
-        text = re.sub(rf"(?<![\w-]){re.escape(word)}(?![\w-])", lexicon[word], text)
-    return text
+    """Script text (with markup) → Kokoro input, with pronunciation fixes."""
+    return to_tts(text, lexicon)
+
+
+def turn_speed(turn: Turn, key: str, cfg: TtsCfg) -> float:
+    """Base speed × the writer's pace × a small deterministic jitter (stable across reruns)."""
+    u = (zlib.crc32(f"{key}:{turn.text}".encode()) % 10_000) / 10_000  # in [0, 1)
+    return cfg.speed * cfg.pace_factors.get(turn.pace, 1.0) * (1 + cfg.speed_jitter * (2 * u - 1))
 
 
 def _pipeline(lang_code: str):
@@ -41,9 +46,10 @@ def _pipeline(lang_code: str):
     return _pipelines[lang_code]
 
 
-def synth(text: str, voice: str, cfg: TtsCfg) -> np.ndarray:
+def synth(text: str, voice: str, cfg: TtsCfg, speed: float | None = None) -> np.ndarray:
     chunks = [np.asarray(audio, dtype=np.float32)
-              for _, _, audio in _pipeline(cfg.lang_code)(text, voice=voice, speed=cfg.speed)
+              for _, _, audio in _pipeline(cfg.lang_code)(text, voice=voice,
+                                                          speed=speed or cfg.speed)
               if audio is not None]
     return np.concatenate(chunks) if chunks else np.zeros(0, dtype=np.float32)
 
@@ -64,7 +70,8 @@ def synthesize_script(script: Script, script_cfg: ScriptCfg, tts_cfg: TtsCfg,
         for ti, turn in enumerate(seg.turns):
             path = out_dir / f"{si:02d}_{ti:03d}.wav"
             if not path.exists():
-                audio = synth(apply_lexicon(turn.text, lexicon), voices[turn.speaker], tts_cfg)
+                audio = synth(apply_lexicon(turn.text, lexicon), voices[turn.speaker], tts_cfg,
+                              turn_speed(turn, f"{si}:{ti}", tts_cfg))
                 sf.write(path, audio, tts_cfg.sample_rate)
             seg_clips.append(path)
             done += 1

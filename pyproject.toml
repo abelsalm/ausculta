@@ -20,6 +20,7 @@ dependencies = [
     "sentence-transformers>=3",
     "kokoro>=0.9",
     "soundfile",
+    "scipy",
 ]
 
 [project.optional-dependencies]

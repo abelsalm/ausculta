@@ -69,8 +69,16 @@ Claude subscription instead of a paid API.
    If the model's safety classifier refuses a paper (see *Known issues*), that paper is retried
    with the fallback model, then with its abstract only, then skipped — the episode is still made.
 7. **tts** — Kokoro-82M synthesises each turn with its host's voice, slowed down slightly.
-   A pronunciation dictionary fixes jargon.
-8. **assemble** — clips are joined with pauses, encoded as a mono MP3 with one chapter per paper.
+   Each turn's speed varies a little with the `pace` the writer chose (slow / normal / lively)
+   plus a ±2 % jitter. A pronunciation dictionary fixes jargon, and the writer's speech markup is
+   applied: `{Tkačik|/tkˈɑʧɪk/}` gives a hard word its pronunciation with the stressed syllable
+   (ˈ), `*is*` stresses a small word (Kokoro only changes words that are normally unstressed).
+8. **assemble** — clips are joined with pauses that depend on context (shorter after a question
+   or a short reaction, longer between papers, all with a small random jitter); a short reaction
+   ("Mm-hm.") starts slightly before the other host finishes. Hosts are panned slightly left and
+   right; a light generated room tone and crackling fire play underneath; ffmpeg adds gentle
+   compression, a faint shared reverb and loudness normalisation (−16 LUFS), and encodes a stereo
+   MP3 with one chapter per paper.
 
 ### Cost
 
@@ -128,7 +136,7 @@ exists**. So you can read `ranked.json` or `script.md`, delete what you want red
 | `anchors.json` | candidate Zotero papers for each pick, with similarities |
 | `script.json` / `script.md` | the script (structured / readable) |
 | `clips/` | one WAV per spoken turn (TTS resumes from here if interrupted) |
-| `episode.mp3` | the episode, with chapters |
+| `episode.mp3` | the episode (stereo, with chapters) |
 | `chapters.json`, `episode.json` | chapter times; metadata, paper links and the Zotero anchor used (for the feed / app) |
 
 ---
@@ -172,10 +180,14 @@ ausculta/
 │   │   └── script.md       System prompt of the script writer (hosts, structure, writing for
 │   │                       the ear, accuracy rules, length).
 │   ├── tts/
-│   │   ├── kokoro_tts.py   Kokoro-82M on CPU: one WAV per turn, per-host voice, slowed speed.
+│   │   ├── kokoro_tts.py   Kokoro-82M on CPU: one WAV per turn, per-host voice, speed per turn.
+│   │   ├── markup.py       Speech markup of the script (emphasis, stress-marked hard words)
+│   │   │                   → Kokoro/misaki input.
 │   │   └── lexicon.yaml    Pronunciation fixes (respellings or phonemes) for jargon.
 │   └── audio/
-│       └── assemble.py     Joins clips with pauses, encodes MP3 with chapters (ffmpeg).
+│       ├── assemble.py     Timeline with context-dependent pauses and reaction overlaps,
+│       │                   stereo placement, ffmpeg finishing, MP3 with chapters.
+│       └── ambience.py     Generated background: room tone + light crackling fire.
 ├── tests/                  Unit tests (arXiv/bioRxiv parsing, text extraction, LLM output and
 │                           refusal handling, script fallback chain, Zotero matching and
 │                           anchors, audio assembly, prompts).
@@ -205,6 +217,11 @@ ausculta/
   propose candidates (≥ 0.80, top 3) and the script writer decides.
 - **bioRxiv full text** comes from the PDF (HTML/XML are behind a bot check), so figure captions and
   page headers may leak into the text given to the script writer.
+- **Kokoro has no emotion or emphasis control**: intonation comes from punctuation and the text.
+  Emphasis markup only changes small, normally unstressed words. Dialogue models (Dia, Sesame
+  CSM, VibeVoice, Higgs Audio) sound more human but need a GPU to be practical.
+- **Background level** (`audio.ambience` in `config/podcast.yaml`) is set relative to the
+  speech: tune `fire_db` / `room_db` by ear, or set `enabled: false`.
 - **Weekends:** the RSS feed is empty on Saturday/Sunday; the API fallback covers the last
   `fetch.lookback_days` days.
 
