@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import logging
 import re
 import time
 from datetime import datetime, timedelta, timezone
@@ -16,6 +17,8 @@ import feedparser
 import httpx
 
 from ..models import Paper
+
+log = logging.getLogger(__name__)
 
 RSS_URL = "https://rss.arxiv.org/rss/{cats}"
 API_URL = "https://export.arxiv.org/api/query"
@@ -36,11 +39,23 @@ def _arxiv_id(text: str) -> str | None:
     return m.group(1) if m else None
 
 
-def _get(url: str, params: dict | None = None) -> str:
-    resp = httpx.get(url, params=params, headers={"User-Agent": USER_AGENT},
-                     timeout=60, follow_redirects=True)
-    resp.raise_for_status()
-    return resp.text
+RETRY_WAITS_S = (15, 45, 90, 180)  # waits after "429 too many requests" / 5xx answers
+
+
+def _get(url: str, params: dict | None = None, waits=RETRY_WAITS_S) -> str:
+    """GET with retries: arXiv throttles shared IPs (e.g. GitHub's runners) with 429/503."""
+    for attempt in range(len(waits) + 1):
+        resp = httpx.get(url, params=params, headers={"User-Agent": USER_AGENT},
+                         timeout=60, follow_redirects=True)
+        if resp.status_code in (429, 500, 502, 503, 504) and attempt < len(waits):
+            retry_after = resp.headers.get("Retry-After", "")
+            wait = int(retry_after) if retry_after.isdigit() else waits[attempt]
+            log.warning("arXiv answered %s; retrying in %s s", resp.status_code, wait)
+            time.sleep(min(wait, 300))
+            continue
+        resp.raise_for_status()
+        return resp.text
+    raise AssertionError("unreachable")
 
 
 def _api_get(params: dict) -> str:

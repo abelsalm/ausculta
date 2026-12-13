@@ -26,7 +26,7 @@ Claude subscription instead of a paid API.
 | Zotero anchors: link each pick to the closest paper of your library | ✅ working |
 | Two-host script (Claude Sonnet 5.5) | ✅ working |
 | Local speech synthesis (Kokoro-82M, CPU) + MP3 with chapters | ✅ working |
-| Automatic daily run (GitHub Actions) + phone notification (ntfy) | 🧪 testing |
+| Automatic daily run (GitHub Actions) + phone notification (ntfy) | ✅ working |
 | Private podcast feed (RSS) on free storage → listen in any podcast app | 🔜 next |
 | iOS app (SwiftUI): episode list, player, linked papers, 👍/👎 feedback | 📋 planned |
 | Several podcasts (topics, sources, frequency each); PubMed, journals | 📋 planned |
@@ -170,6 +170,8 @@ Secrets to create (repo → Settings → Secrets and variables → Actions):
 - On a public repo the logs are public: the run uses `--quiet` (no paper titles, no Zotero
   matches). Artifacts of a public repo can be downloaded by any logged-in GitHub user.
 - A day with nothing worth an episode ends cleanly ("No episode today"), not as a failure.
+- arXiv sometimes throttles GitHub's shared IPs ("429 Too Many Requests"): requests are retried
+  with growing waits, and if arXiv (or bioRxiv) stays down the episode is made from the other source.
 - GitHub disables scheduled workflows after 60 days without commits on a public repo: push
   something from time to time.
 

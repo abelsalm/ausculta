@@ -62,3 +62,16 @@ def test_parse_api():
     assert p.authors == ["A. Author", "B. Author"]
     assert p.pdf_url == "https://arxiv.org/pdf/2612.17340v1"
     assert p.categories == ["q-bio.BM"]
+
+
+def test_get_retries_on_429(monkeypatch):
+    import httpx
+
+    from ausculta.sources import arxiv
+
+    answers = [httpx.Response(429, request=httpx.Request("GET", "https://x")),
+               httpx.Response(200, text="ok", request=httpx.Request("GET", "https://x"))]
+    monkeypatch.setattr(arxiv.httpx, "get", lambda *a, **k: answers.pop(0))
+    slept = []
+    monkeypatch.setattr(arxiv.time, "sleep", slept.append)
+    assert arxiv._get("https://x") == "ok" and slept == [15]

@@ -12,9 +12,8 @@
 name: daily episode
 
 on:
-  # Daily schedule: switched on once the manual test runs pass.
-  # schedule:
-  #   - cron: "30 4 * * *"   # 04:30 UTC = 05:30 Paris (06:30 in summer)
+  schedule:
+    - cron: "30 4 * * *"   # 04:30 UTC = 05:30 Paris (06:30 in summer)
   workflow_dispatch:
     inputs:
       episode:

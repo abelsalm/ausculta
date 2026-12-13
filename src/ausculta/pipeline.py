@@ -153,18 +153,26 @@ def run(profile: Profile, cfg: PodcastCfg, episode: str | None = None,
         papers, hows = [], []
         if profile.categories:
             say(f"[fetch] arXiv {', '.join(profile.categories)} (mode={cfg.fetch.mode})")
-            ax, how = arxiv.fetch(profile.categories, cfg.fetch.mode,
-                                  cfg.fetch.lookback_days, cfg.fetch.max_per_category)
-            papers += ax
-            hows.append(f"arxiv {how}")
-            say(f"[fetch] arXiv: {len(ax)} papers via {how}")
+            try:
+                ax, how = arxiv.fetch(profile.categories, cfg.fetch.mode,
+                                      cfg.fetch.lookback_days, cfg.fetch.max_per_category)
+                papers += ax
+                hows.append(f"arxiv {how}")
+                say(f"[fetch] arXiv: {len(ax)} papers via {how}")
+            except Exception as e:  # noqa: BLE001 — one source down must not kill the episode
+                say(f"[fetch] WARNING: arXiv unavailable ({type(e).__name__}: {str(e)[:120]}); "
+                    "continuing without it")
         if cfg.biorxiv.enabled and profile.biorxiv_categories:
             say(f"[fetch] bioRxiv {', '.join(profile.biorxiv_categories)} "
                 f"(last {cfg.biorxiv.lookback_days} days)")
-            bx = biorxiv.fetch_window(profile.biorxiv_categories, cfg.biorxiv.lookback_days)
-            papers += bx
-            hows.append(f"biorxiv {cfg.biorxiv.lookback_days}d")
-            say(f"[fetch] bioRxiv: {len(bx)} new preprints")
+            try:
+                bx = biorxiv.fetch_window(profile.biorxiv_categories, cfg.biorxiv.lookback_days)
+                papers += bx
+                hows.append(f"biorxiv {cfg.biorxiv.lookback_days}d")
+                say(f"[fetch] bioRxiv: {len(bx)} new preprints")
+            except Exception as e:  # noqa: BLE001
+                say(f"[fetch] WARNING: bioRxiv unavailable ({type(e).__name__}: {str(e)[:120]}); "
+                    "continuing without it")
         store.add_papers(papers)
         _write_json(ep / "candidates.json",
                     {"how": ", ".join(hows), "papers": [p.model_dump() for p in papers]})
