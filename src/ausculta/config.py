@@ -45,6 +45,10 @@ class RerankCfg(BaseModel):
 class Host(BaseModel):
     name: str
     voice: str
+    # Each episode mixes a little of one of these voices into the main one (random choice
+    # and share within blend_share), so the host sounds slightly different every day.
+    blend_with: list[str] = Field(default_factory=list)
+    blend_share: tuple[float, float] = (0.15, 0.35)
 
 
 class ScriptCfg(BaseModel):
@@ -53,8 +57,10 @@ class ScriptCfg(BaseModel):
     refusal_fallback_model: str | None = None  # when the safety classifier refuses a paper
     effort: str = "medium"
     wrap_effort: str = "low"
-    target_minutes: float = 15
-    words_per_minute: int = 140
+    target_minutes: float = 17.5
+    words_per_minute: int = 134
+    min_minutes: float = 15      # a warning is printed outside [min_minutes, max_minutes]
+    max_minutes: float = 20
     max_words_per_paper_input: int = 12000
     hosts: list[Host]
 
@@ -65,7 +71,8 @@ class ScriptCfg(BaseModel):
 
 class TtsCfg(BaseModel):
     lang_code: str = "a"
-    speed: float = 0.88
+    speed: float = 0.924
+    blend_jitter: float = 0.04          # ± change of the blend share from turn to turn
     pace_factors: dict[str, float] = {"slow": 0.95, "normal": 1.0, "lively": 1.05}
     speed_jitter: float = 0.02          # ± random speed change per turn (fraction)
     pause_between_turns: float = 0.42
@@ -76,6 +83,15 @@ class TtsCfg(BaseModel):
     pause_jitter: float = 0.07          # ± random seconds on every pause
     reaction_overlap: float = 0.12      # a short reaction starts this early (seconds)
     reaction_max_words: int = 3
+    # Backchannels: short "mm-hm"/"yeah" from the listening host, slipped into a natural
+    # pause inside the other host's long turns (played quieter, on the listener's side).
+    backchannels: dict[str, float] = {
+        "[Mm-hm](/ˌəmhˈəm/).": 3.0, "Yeah.": 3.0, "Right.": 2.0, "[Hmm](/hˈʌm/).": 1.5,
+        "Uh-huh.": 1.5, "Okay.": 1.0, "Exactly.": 0.7, "Yes!": 0.5, "Oh, wow.": 0.4}
+    backchannel_prob: float = 0.5       # chance per long turn
+    backchannel_min_turn_s: float = 8.0
+    backchannel_min_spacing_s: float = 15.0
+    backchannel_gain_db: float = -3.0
     sample_rate: int = 24000
 
 
@@ -95,7 +111,8 @@ class ZoteroCfg(BaseModel):
 class AmbienceCfg(BaseModel):
     enabled: bool = True
     room_db: float = -42.0      # room tone level, dB relative to the speech level
-    fire_db: float = -31.0      # crackling fire level, dB relative to the speech level
+    fire_db: float = -30.0      # crackling fire level, dB relative to the speech level
+    focus_db: float = -36.0     # smooth "focus" noise (brown/pink), dB relative to the speech
     fade_s: float = 3.0
 
 

@@ -265,7 +265,11 @@ def run(profile: Profile, cfg: PodcastCfg, episode: str | None = None,
         _write_json(ep / "script.json", script.model_dump())
         (ep / "script.md").write_text(script_to_markdown(script))
         say(f"[script] {script.word_count()} words, {len(script.segments)} segments"
-            + (f", skipped {[p.id for p in skipped]}" if skipped else ""))
+            + (f", skipped {len(skipped)} paper(s)" if skipped else ""))
+        est = script.word_count() / cfg.script.words_per_minute
+        if not cfg.script.min_minutes <= est <= cfg.script.max_minutes:
+            say(f"[script] WARNING: about {est:.1f} min expected, outside "
+                f"{cfg.script.min_minutes:g}–{cfg.script.max_minutes:g} min")
     script = Script(**_read_json(ep / "script.json"))
     covered = {s.paper_id for s in script.segments if s.paper_id}
     used_anchor: dict[str, dict] = {}
@@ -281,7 +285,7 @@ def run(profile: Profile, cfg: PodcastCfg, episode: str | None = None,
     from .tts import kokoro_tts
     say(f"[tts] Kokoro, speed {cfg.tts.speed}")
     clips = kokoro_tts.synthesize_script(
-        script, cfg.script, cfg.tts, ep / "clips",
+        script, cfg.script, cfg.tts, ep / "clips", say=say,
         progress=lambda d, t: say(f"[tts] {d}/{t} turns") if d % 10 == 0 or d == t else None)
     if not stage("assemble"):
         return ep
@@ -290,6 +294,9 @@ def run(profile: Profile, cfg: PodcastCfg, episode: str | None = None,
     if not (ep / "episode.mp3").exists():
         from .audio import assemble
         duration = assemble.assemble(script, clips, cfg.tts, cfg.audio, ep / "episode.mp3")
+        if not cfg.script.min_minutes <= duration / 60 <= cfg.script.max_minutes:
+            say(f"[assemble] WARNING: {duration / 60:.1f} min, outside "
+                f"{cfg.script.min_minutes:g}–{cfg.script.max_minutes:g} min")
         _write_json(ep / "episode.json", {
             "episode": episode,
             "podcast": cfg.name,

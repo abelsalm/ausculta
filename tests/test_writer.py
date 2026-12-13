@@ -95,3 +95,11 @@ def test_everything_refused_raises(monkeypatch, cfg):
     monkeypatch.setattr(writer, "call", FakeCall(refuse=refuse))
     with pytest.raises(LLMError):
         writer.write_script(load_profile(), [_paper(1)], cfg, "d", say=lambda *_: None)
+
+
+def test_roles_alternate_between_papers():
+    from ausculta.config import load_podcast
+    cfg = load_podcast().script
+    a, b = cfg.hosts[0].name, cfg.hosts[1].name
+    assert writer.roles(cfg, 1) == (a, b) and writer.roles(cfg, 2) == (b, a)
+    assert f"{b} is the EXPERT" in writer._roles_line(cfg, 2)

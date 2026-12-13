@@ -91,3 +91,44 @@ def test_filters():
     f = _filters(AudioCfg(), ambience=True)
     assert "acompressor" in f and "aecho" in f and "amix" in f and "loudnorm=I=-16.0" in f
     assert "amix" not in _filters(AudioCfg(compress=False, reverb=False), ambience=False)
+
+
+def test_find_pauses_middle_only():
+    from ausculta.audio.assemble import find_pauses
+    sr = 1000
+    a = np.ones(10 * sr, np.float32)
+    a[1000:1300] = 0     # too early (10 %)
+    a[5000:5300] = 0     # middle: kept
+    a[7000:7050] = 0     # too short
+    assert find_pauses(a, sr) == [5000 + 30]
+
+
+def test_choose_blend_deterministic_and_in_range():
+    from ausculta.config import Host
+    from ausculta.tts.kokoro_tts import choose_blend
+    h = Host(name="Maya", voice="af_heart", blend_with=["af_bella", "af_kore"])
+    b1, b2 = choose_blend(h, "Episode title"), choose_blend(h, "Episode title")
+    assert b1 == b2 and b1.partner in h.blend_with and 0.15 <= b1.share <= 0.35
+    assert choose_blend(Host(name="X", voice="am_michael"), "t").partner is None
+
+
+def test_backchannel_overlaid_in_long_turn(tmp_path: Path):
+    sr = 1000
+    cfg = TtsCfg(sample_rate=sr, pause_jitter=0.0, backchannel_prob=1.0,
+                 backchannel_min_turn_s=5)
+    script = Script(episode_title="t", summary="s", segments=[Segment(title="S", turns=[
+        Turn(speaker="Maya", text="A long explanation. With two sentences, at least."),
+        Turn(speaker="Leo", text="And a long answer from the other host, too.")])])
+    long = np.ones(10 * sr, np.float32)
+    long[5000:5300] = 0
+    clips = []
+    for i in range(2):
+        p = tmp_path / f"{i}.wav"
+        sf.write(p, long, sr)
+        clips.append(p)
+    bank = {"Leo": [(np.full(200, 0.5, np.float32), 1.0)],
+            "Maya": [(np.full(200, 0.5, np.float32), 1.0)]}
+    with_bc, _ = build_waveform([clips], cfg, script, AudioCfg(stereo_pan=0.5), bank=bank)
+    without, _ = build_waveform([clips], cfg, script, AudioCfg(stereo_pan=0.5))
+    assert with_bc.shape == without.shape
+    assert np.abs(with_bc[5030:5230]).sum() > 0 == np.abs(without[5030:5230]).sum()

@@ -64,19 +64,26 @@ Claude subscription instead of a paid API.
    one genuine link — a host then says e.g. *"this connects to the Bryan paper in your library…"* —
    or none. The chosen anchor is saved in `episode.json`.
 6. **script** — Claude Sonnet 5.5 writes a two-host conversation, **one call per paper**, then a
-   short call for the intro and outro. Written for the ear: short sentences, no symbols, acronyms
-   expanded, claims grounded in the paper. Target ≈ 15 minutes at a slow pace (≈ 2,100 words).
+   short call for the intro and outro. For each paper one host is the expert (explains, gives an
+   opinion) and the other the questioner (asks, rephrases, pushes back); they swap from one paper
+   to the next. Written for the ear: short sentences, no symbols, acronyms expanded, claims
+   grounded in the paper. Target ≈ 17.5 minutes (≈ 2,350 words), so the episode lands between
+   15 and 20 minutes (a warning is printed otherwise).
    If the model's safety classifier refuses a paper (see *Known issues*), that paper is retried
    with the fallback model, then with its abstract only, then skipped — the episode is still made.
 7. **tts** — Kokoro-82M synthesises each turn with its host's voice, slowed down slightly.
+   Each episode, a host's voice gets 15–35 % of a second voice of the same kind mixed in
+   (random choice, varying a little from turn to turn), so it never sounds exactly the same.
    Each turn's speed varies a little with the `pace` the writer chose (slow / normal / lively)
    plus a ±2 % jitter. A pronunciation dictionary fixes jargon, and the writer's speech markup is
    applied: `{Tkačik|/tkˈɑʧɪk/}` gives a hard word its pronunciation with the stressed syllable
    (ˈ), `*is*` stresses a small word (Kokoro only changes words that are normally unstressed).
 8. **assemble** — clips are joined with pauses that depend on context (shorter after a question
    or a short reaction, longer between papers, all with a small random jitter); a short reaction
-   ("Mm-hm.") starts slightly before the other host finishes. Hosts are panned slightly left and
-   right; a light generated room tone and crackling fire play underneath; ffmpeg adds gentle
+   ("Mm-hm.") starts slightly before the other host finishes, and inside long turns the listening
+   host now and then says "mm-hm", "yeah"… quietly, in a natural pause. Hosts are panned slightly
+   left and right; a light generated background plays underneath (room tone, smooth "focus"
+   noise, and a fire with hiss, crackles of varying density, pops and the odd settling log); ffmpeg adds gentle
    compression, a faint shared reverb and loudness normalisation (−16 LUFS), and encodes a stereo
    MP3 with one chapter per paper.
 

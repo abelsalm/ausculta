@@ -64,6 +64,18 @@ def _hosts_line(cfg: ScriptCfg) -> str:
     return f"Lead host: {cfg.hosts[0].name}. Second host: {cfg.hosts[1].name}."
 
 
+def roles(cfg: ScriptCfg, index: int) -> tuple[str, str]:
+    """(expert, questioner) for paper `index` (1-based): the hosts alternate."""
+    a, b = cfg.hosts[0].name, cfg.hosts[1].name
+    return (a, b) if index % 2 == 1 else (b, a)
+
+
+def _roles_line(cfg: ScriptCfg, index: int) -> str:
+    expert, asker = roles(cfg, index)
+    return (f"Roles for this paper: {expert} is the EXPERT and {asker} is the QUESTIONER "
+            f"(see the style guide). {asker} opens with the transition and hands over to {expert}.")
+
+
 def anchor_lines(anchors: list[Anchor]) -> list[str]:
     """Prompt section proposing library papers as anchors (the model keeps 0 or 1)."""
     if not anchors:
@@ -101,7 +113,7 @@ def segment_prompt(profile: Profile, paper: Paper, pick: Pick, text: str, method
     lines = [
         "# Task",
         f"Write the segment about the paper below. {position}",
-        _hosts_line(cfg),
+        _roles_line(cfg, index),
         f"Length: about {words} words.",
         "`title`: a short spoken-style chapter title for this paper.",
         "",

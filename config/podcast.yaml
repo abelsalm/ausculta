@@ -46,18 +46,24 @@ script:
   refusal_fallback_model: claude-sonnet-5
   effort: medium       # for the paper segments (one call per paper)
   wrap_effort: low      # for the short intro/outro call
-  target_minutes: 15
-  words_per_minute: 140 # slow-ish delivery; target words = minutes × wpm
+  target_minutes: 17.5  # target words = minutes × wpm
+  words_per_minute: 134 # measured spoken rate incl. pauses (Dec 2026, speed 0.924)
+  min_minutes: 15       # warning if the episode ends up outside this range
+  max_minutes: 20
   max_words_per_paper_input: 9000   # full text (appendices removed) is truncated beyond this
   hosts:
+    # Each episode mixes 15–35 % of one `blend_with` voice (random) into the main voice.
     - name: Maya
       voice: af_heart
+      blend_with: [af_bella, af_aoede, af_kore]
     - name: Leo
       voice: am_michael
+      blend_with: [am_fenrir, am_puck]
 
 tts:
   lang_code: a          # Kokoro: a = American English, b = British English
-  speed: 0.88           # < 1.0 = slower speech
+  speed: 0.924          # < 1.0 = slower speech (0.88 + 5 %)
+  blend_jitter: 0.04    # ± variation of the voice blend from turn to turn
   pace_factors: {slow: 0.95, normal: 1.0, lively: 1.05}  # per-turn pace chosen by the writer
   speed_jitter: 0.02          # ± random speed change per turn
   # Pauses (seconds) depend on context, each with a small random jitter:
@@ -69,6 +75,22 @@ tts:
   pause_jitter: 0.07
   reaction_overlap: 0.12      # a short reaction starts slightly before the other host ends
   reaction_max_words: 3
+  # Backchannels ("mm-hm", "yeah"…) from the listening host inside long turns.
+  # Text → relative frequency; [word](/phonemes/) fixes the pronunciation.
+  backchannels:
+    "[Mm-hm](/ˌəmhˈəm/).": 3
+    "Yeah.": 3
+    "Right.": 2
+    "[Hmm](/hˈʌm/).": 1.5
+    "Uh-huh.": 1.5
+    "Okay.": 1
+    "Exactly.": 0.7
+    "Yes!": 0.5
+    "Oh, wow.": 0.4
+  backchannel_prob: 0.5          # chance per long turn
+  backchannel_min_turn_s: 8      # only turns longer than this
+  backchannel_min_spacing_s: 15  # at least this many seconds between two backchannels
+  backchannel_gain_db: -3        # a bit quieter than the main speaker
   sample_rate: 24000
 
 audio:
@@ -80,5 +102,6 @@ audio:
   ambience:             # background, generated (no audio files)
     enabled: true
     room_db: -42        # room tone, dB below the speech level
-    fire_db: -31        # light crackling fire, dB below the speech level (raise to hear it more)
+    fire_db: -30        # crackling fire, dB below the speech level (raise to hear it more)
+    focus_db: -36       # smooth "focus" noise under everything
     fade_s: 3

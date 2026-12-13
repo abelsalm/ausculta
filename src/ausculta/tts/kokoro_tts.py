@@ -1,20 +1,25 @@
 """Stage 4 — speech synthesis with Kokoro-82M, locally on CPU.
 
-Each turn of the script is synthesised with its host's voice, at a slowed
-speed (config `tts.speed`), and saved as a WAV clip. The assembly stage then
-joins the clips with pauses.
+Each turn of the script is synthesised with its host's voice and saved as a WAV
+clip. A host's voice is the main Kokoro voice with a small share of a second voice
+of the same kind, chosen at random for each episode (and varying slightly from turn
+to turn), so the hosts never sound exactly the same twice. The speed depends on the
+turn's pace. A small bank of backchannels ("mm-hm", "yeah"…) is also synthesised
+for each host; the assembly stage slips them into the other host's long turns.
 """
 
 from __future__ import annotations
 
+import random
 import zlib
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 import soundfile as sf
 import yaml
 
-from ..config import ScriptCfg, TtsCfg
+from ..config import Host, ScriptCfg, TtsCfg
 from ..models import Script, Turn
 from .markup import to_tts
 
@@ -46,7 +51,36 @@ def _pipeline(lang_code: str):
     return _pipelines[lang_code]
 
 
-def synth(text: str, voice: str, cfg: TtsCfg, speed: float | None = None) -> np.ndarray:
+@dataclass
+class Blend:
+    main: str
+    partner: str | None
+    share: float  # share of the partner voice
+
+    def describe(self) -> str:
+        return self.main if not self.partner else f"{self.main} + {self.share:.0%} {self.partner}"
+
+
+def choose_blend(host: Host, seed: str) -> Blend:
+    """Partner voice and share for one episode (deterministic for a given seed)."""
+    if not host.blend_with:
+        return Blend(host.voice, None, 0.0)
+    rng = random.Random(f"{seed}:{host.name}")
+    return Blend(host.voice, rng.choice(host.blend_with), rng.uniform(*host.blend_share))
+
+
+def voice_pack(blend: Blend, lang_code: str, jitter: float = 0.0):
+    """Kokoro voice tensor: (1 - s) × main + s × partner, with s = share ± jitter."""
+    pipe = _pipeline(lang_code)
+    main = pipe.load_single_voice(blend.main)
+    if not blend.partner:
+        return main
+    s = min(max(blend.share + jitter, 0.0), 0.6)
+    return (1 - s) * main + s * pipe.load_single_voice(blend.partner)
+
+
+def synth(text: str, voice, cfg: TtsCfg, speed: float | None = None) -> np.ndarray:
+    """`voice`: a Kokoro voice name or a voice tensor (see `voice_pack`)."""
     chunks = [np.asarray(audio, dtype=np.float32)
               for _, _, audio in _pipeline(cfg.lang_code)(text, voice=voice,
                                                           speed=speed or cfg.speed)
@@ -54,14 +88,22 @@ def synth(text: str, voice: str, cfg: TtsCfg, speed: float | None = None) -> np.
     return np.concatenate(chunks) if chunks else np.zeros(0, dtype=np.float32)
 
 
+def backchannel_path(out_dir: Path, host: str, index: int) -> Path:
+    return out_dir / f"bc_{host}_{index:02d}.wav"
+
+
 def synthesize_script(script: Script, script_cfg: ScriptCfg, tts_cfg: TtsCfg,
-                      out_dir: Path, progress=None) -> list[list[Path]]:
-    """Synthesize every turn. Returns clip paths grouped by segment.
+                      out_dir: Path, progress=None, say=None) -> list[list[Path]]:
+    """Synthesize every turn, and each host's backchannel bank. Returns turn clip paths
+    grouped by segment.
 
     Existing clips are reused, so an interrupted run can be resumed.
     """
-    voices = {h.name: h.voice for h in script_cfg.hosts}
+    blends = {h.name: choose_blend(h, script.episode_title) for h in script_cfg.hosts}
+    if say:
+        say("[tts] voices: " + "; ".join(f"{n} = {b.describe()}" for n, b in blends.items()))
     lexicon = load_lexicon()
+    jitter_rng = random.Random(script.episode_title)
     out_dir.mkdir(parents=True, exist_ok=True)
     total = sum(len(s.turns) for s in script.segments)
     done, clips = 0, []
@@ -69,8 +111,10 @@ def synthesize_script(script: Script, script_cfg: ScriptCfg, tts_cfg: TtsCfg,
         seg_clips = []
         for ti, turn in enumerate(seg.turns):
             path = out_dir / f"{si:02d}_{ti:03d}.wav"
+            jitter = jitter_rng.uniform(-tts_cfg.blend_jitter, tts_cfg.blend_jitter)
             if not path.exists():
-                audio = synth(apply_lexicon(turn.text, lexicon), voices[turn.speaker], tts_cfg,
+                voice = voice_pack(blends[turn.speaker], tts_cfg.lang_code, jitter)
+                audio = synth(apply_lexicon(turn.text, lexicon), voice, tts_cfg,
                               turn_speed(turn, f"{si}:{ti}", tts_cfg))
                 sf.write(path, audio, tts_cfg.sample_rate)
             seg_clips.append(path)
@@ -78,4 +122,10 @@ def synthesize_script(script: Script, script_cfg: ScriptCfg, tts_cfg: TtsCfg,
             if progress:
                 progress(done, total)
         clips.append(seg_clips)
+    for name, blend in blends.items():
+        for i, text in enumerate(tts_cfg.backchannels):
+            path = backchannel_path(out_dir, name, i)
+            if not path.exists():
+                audio = synth(to_tts(text), voice_pack(blend, tts_cfg.lang_code), tts_cfg)
+                sf.write(path, audio, tts_cfg.sample_rate)
     return clips
