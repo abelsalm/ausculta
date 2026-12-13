@@ -1,0 +1,264 @@
+{
+ "podcast": "Ausculta Daily",
+ "updated": "2026-12-13T05:10:00Z",
+ "episodes": [
+  {
+   "episode": "2026-12-13",
+   "title": "Positional error that scales, a regeneration time course, and unbalanced transport",
+   "summary": "A sample episode to test the app: three papers on positional information, a spatial time course with replicates, and mapping cells with unbalanced optimal transport.",
+   "duration_s": 80.5,
+   "audio_url": "sample-episode.m4a",
+   "transcript_url": null,
+   "chapters": [
+    {
+     "title": "Intro",
+     "paper_id": null,
+     "start_s": 0.0
+    },
+    {
+     "title": "Positional error in a growing tissue",
+     "paper_id": "sample.0001",
+     "start_s": 16.24
+    },
+    {
+     "title": "A spatial time course of limb regeneration",
+     "paper_id": "sample.0002",
+     "start_s": 41.43
+    },
+    {
+     "title": "Unbalanced transport for mapping cells to space",
+     "paper_id": "sample.0003",
+     "start_s": 58.08
+    },
+    {
+     "title": "Outro",
+     "paper_id": null,
+     "start_s": 74.77
+    }
+   ],
+   "papers": [
+    {
+     "id": "sample.0001",
+     "source": "arxiv",
+     "title": "Positional error stays bounded in a growing, scaling tissue (sample)",
+     "why": "Directly about positional error: it measures how PE evolves with growth, the setting you want to reach after static PI/PE.",
+     "url": "https://arxiv.org",
+     "pdf_url": null,
+     "authors": [
+      "Ana Ruiz",
+      "Tom Becker",
+      "Lina Okafor"
+     ],
+     "zotero_anchor": {
+      "zotero_key": "SAMPLE01",
+      "title": "Positional information, positional error, and readout precision in morphogenesis: a mathematical framework",
+      "first_author": "Tkačik",
+      "year": "2015",
+      "similarity": 0.86,
+      "same_paper": false
+     }
+    },
+    {
+     "id": "sample.0002",
+     "source": "biorxiv",
+     "title": "A spatial transcriptomics time course of limb regeneration (sample)",
+     "why": "Eight time points, 4–6 replicate sections each, public data: enough replicates to estimate P(g|x) over time, plus a perturbation (amputation).",
+     "url": "https://www.biorxiv.org",
+     "pdf_url": null,
+     "authors": [
+      "Mei Chen",
+      "Paul Durand"
+     ],
+     "zotero_anchor": null
+    },
+    {
+     "id": "sample.0003",
+     "source": "arxiv",
+     "title": "Mapping single cells to space with unbalanced optimal transport (sample)",
+     "why": "Continues the OT-in-expression-space line after LUNA, with an explicit way to handle cell-type imbalance between the scRNA-seq and the spatial data.",
+     "url": "https://arxiv.org",
+     "pdf_url": null,
+     "authors": [
+      "Sara Novak",
+      "Jonas Weber",
+      "Ilse Marchetti",
+      "Omar Haddad"
+     ],
+     "zotero_anchor": null
+    }
+   ],
+   "top10": [
+    {
+     "id": "sample.0001",
+     "title": "Positional error stays bounded in a growing, scaling tissue (sample)",
+     "score": 9,
+     "picked": true,
+     "url": "https://arxiv.org",
+     "source": "arxiv",
+     "summary": "Sample summary, two sentences long. The real one is written by the reranker.",
+     "reason": "Directly about positional error: it measures how PE evolves with growth, the setting you want to reach after static PI/PE."
+    },
+    {
+     "id": "sample.0002",
+     "title": "A spatial transcriptomics time course of limb regeneration (sample)",
+     "score": 8,
+     "picked": true,
+     "url": "https://www.biorxiv.org",
+     "source": "biorxiv",
+     "summary": "Sample summary, two sentences long. The real one is written by the reranker.",
+     "reason": "Eight time points, 4–6 replicate sections each, public data: enough replicates to estimate P(g|x) over time, plus a perturbation (amputation)."
+    },
+    {
+     "id": "sample.0003",
+     "title": "Mapping single cells to space with unbalanced optimal transport (sample)",
+     "score": 8,
+     "picked": true,
+     "url": "https://arxiv.org",
+     "source": "arxiv",
+     "summary": "Sample summary, two sentences long. The real one is written by the reranker.",
+     "reason": "Continues the OT-in-expression-space line after LUNA, with an explicit way to handle cell-type imbalance between the scRNA-seq and the spatial data."
+    },
+    {
+     "id": "sample.0004",
+     "title": "Morphogen gradient readout by a gene regulatory network (sample)",
+     "score": 7,
+     "picked": false,
+     "source": "arxiv",
+     "url": "https://arxiv.org",
+     "summary": "Sample summary, two sentences long. The real one is written by the reranker.",
+     "reason": "Close to your interests, but less directly useful than the three picks."
+    },
+    {
+     "id": "sample.0005",
+     "title": "Graph neural networks for spatial domain detection (sample)",
+     "score": 7,
+     "picked": false,
+     "source": "arxiv",
+     "url": "https://arxiv.org",
+     "summary": "Sample summary, two sentences long. The real one is written by the reranker.",
+     "reason": "Close to your interests, but less directly useful than the three picks."
+    },
+    {
+     "id": "sample.0006",
+     "title": "Diffusion models for single-cell perturbation response (sample)",
+     "score": 6,
+     "picked": false,
+     "source": "arxiv",
+     "url": "https://arxiv.org",
+     "summary": "Sample summary, two sentences long. The real one is written by the reranker.",
+     "reason": "Close to your interests, but less directly useful than the three picks."
+    },
+    {
+     "id": "sample.0007",
+     "title": "A Stereo-seq atlas of the developing mouse brain (sample)",
+     "score": 6,
+     "picked": false,
+     "source": "arxiv",
+     "url": "https://arxiv.org",
+     "summary": "Sample summary, two sentences long. The real one is written by the reranker.",
+     "reason": "Close to your interests, but less directly useful than the three picks."
+    },
+    {
+     "id": "sample.0008",
+     "title": "Flow matching on cell trajectories (sample)",
+     "score": 5,
+     "picked": false,
+     "source": "arxiv",
+     "url": "https://arxiv.org",
+     "summary": "Sample summary, two sentences long. The real one is written by the reranker.",
+     "reason": "Close to your interests, but less directly useful than the three picks."
+    },
+    {
+     "id": "sample.0009",
+     "title": "Topological data analysis of tissue architecture (sample)",
+     "score": 5,
+     "picked": false,
+     "source": "arxiv",
+     "url": "https://arxiv.org",
+     "summary": "Sample summary, two sentences long. The real one is written by the reranker.",
+     "reason": "Close to your interests, but less directly useful than the three picks."
+    },
+    {
+     "id": "sample.0010",
+     "title": "Neural cellular automata for pattern formation (sample)",
+     "score": 4,
+     "picked": false,
+     "source": "arxiv",
+     "url": "https://arxiv.org",
+     "summary": "Sample summary, two sentences long. The real one is written by the reranker.",
+     "reason": "Close to your interests, but less directly useful than the three picks."
+    }
+   ]
+  },
+  {
+   "episode": "2026-12-12",
+   "title": "Older sample: gap genes and information bottlenecks",
+   "summary": "A second sample episode, so the history has more than one entry.",
+   "duration_s": 1032.0,
+   "audio_url": "sample-episode.m4a",
+   "transcript_url": null,
+   "chapters": [
+    {
+     "title": "Intro",
+     "paper_id": null,
+     "start_s": 0
+    }
+   ],
+   "papers": [
+    {
+     "id": "sample.0001",
+     "source": "arxiv",
+     "title": "Positional error stays bounded in a growing, scaling tissue (sample)",
+     "why": "Directly about positional error: it measures how PE evolves with growth, the setting you want to reach after static PI/PE.",
+     "url": "https://arxiv.org",
+     "pdf_url": null,
+     "authors": [
+      "Ana Ruiz",
+      "Tom Becker",
+      "Lina Okafor"
+     ],
+     "zotero_anchor": {
+      "zotero_key": "SAMPLE01",
+      "title": "Positional information, positional error, and readout precision in morphogenesis: a mathematical framework",
+      "first_author": "Tkačik",
+      "year": "2015",
+      "similarity": 0.86,
+      "same_paper": false
+     }
+    }
+   ],
+   "top10": [
+    {
+     "id": "sample.0001",
+     "title": "Positional error stays bounded in a growing, scaling tissue (sample)",
+     "score": 9,
+     "picked": true,
+     "url": "https://arxiv.org",
+     "source": "arxiv",
+     "summary": "Sample summary, two sentences long. The real one is written by the reranker.",
+     "reason": "Directly about positional error: it measures how PE evolves with growth, the setting you want to reach after static PI/PE."
+    },
+    {
+     "id": "sample.0002",
+     "title": "A spatial transcriptomics time course of limb regeneration (sample)",
+     "score": 8,
+     "picked": true,
+     "url": "https://www.biorxiv.org",
+     "source": "biorxiv",
+     "summary": "Sample summary, two sentences long. The real one is written by the reranker.",
+     "reason": "Eight time points, 4–6 replicate sections each, public data: enough replicates to estimate P(g|x) over time, plus a perturbation (amputation)."
+    },
+    {
+     "id": "sample.0003",
+     "title": "Mapping single cells to space with unbalanced optimal transport (sample)",
+     "score": 8,
+     "picked": true,
+     "url": "https://arxiv.org",
+     "source": "arxiv",
+     "summary": "Sample summary, two sentences long. The real one is written by the reranker.",
+     "reason": "Continues the OT-in-expression-space line after LUNA, with an explicit way to handle cell-type imbalance between the scRNA-seq and the spatial data."
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,98 @@
+{
+ "segments": [
+  {
+   "title": "Intro",
+   "paper_id": null,
+   "turns": [
+    {
+     "speaker": "Maya",
+     "text": "Welcome to Ausculta. This is a sample episode, made on the Mac to test the app."
+    },
+    {
+     "speaker": "Leo",
+     "text": "Three papers today: positional information in a growing tissue, a time course of spatial transcriptomics, and unbalanced optimal transport for mapping cells."
+    },
+    {
+     "speaker": "Maya",
+     "text": "Let's start."
+    }
+   ]
+  },
+  {
+   "title": "Positional error in a growing tissue",
+   "paper_id": "sample.0001",
+   "turns": [
+    {
+     "speaker": "Maya",
+     "text": "The first paper asks how precisely a cell can know where it is while the tissue keeps growing."
+    },
+    {
+     "speaker": "Leo",
+     "text": "So, positional error. What does that measure, exactly?"
+    },
+    {
+     "speaker": "Maya",
+     "text": "It is the uncertainty on a cell's position, given the genes it expresses. Small error means the expression pattern pins the cell down."
+    },
+    {
+     "speaker": "Leo",
+     "text": "And growth makes that harder?"
+    },
+    {
+     "speaker": "Maya",
+     "text": "That is the question. They find the error stays near one cell diameter, because the gradients scale with the tissue."
+    }
+   ]
+  },
+  {
+   "title": "A spatial time course of limb regeneration",
+   "paper_id": "sample.0002",
+   "turns": [
+    {
+     "speaker": "Leo",
+     "text": "The second one is a dataset. Spatial transcriptomics of a regenerating limb, at eight time points."
+    },
+    {
+     "speaker": "Maya",
+     "text": "With replicates?"
+    },
+    {
+     "speaker": "Leo",
+     "text": "Four to six sections per time point, and the data is public. That is exactly what you need to estimate how expression varies at a given position."
+    }
+   ]
+  },
+  {
+   "title": "Unbalanced transport for mapping cells to space",
+   "paper_id": "sample.0003",
+   "turns": [
+    {
+     "speaker": "Maya",
+     "text": "Last, a method: map single cells onto a spatial atlas with unbalanced optimal transport."
+    },
+    {
+     "speaker": "Leo",
+     "text": "Unbalanced meaning that mass does not have to be conserved?"
+    },
+    {
+     "speaker": "Maya",
+     "text": "Right. Some cell types are over-represented in the single-cell data, so forcing a perfect match would put cells in the wrong place."
+    }
+   ]
+  },
+  {
+   "title": "Outro",
+   "paper_id": null,
+   "turns": [
+    {
+     "speaker": "Leo",
+     "text": "That's it for this sample. The real episodes will appear here every morning."
+    },
+    {
+     "speaker": "Maya",
+     "text": "See you tomorrow."
+    }
+   ]
+  }
+ ]
+}

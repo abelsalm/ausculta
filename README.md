@@ -28,7 +28,9 @@ Claude subscription instead of a paid API.
 | Local speech synthesis (Kokoro-82M, CPU) + MP3 with chapters | ✅ working |
 | Automatic daily run (GitHub Actions) + phone notification (ntfy) | ✅ working |
 | Private podcast feed (RSS) on free storage → listen in any podcast app | 🔜 next |
-| iOS app (SwiftUI): episode list, player, linked papers, 👍/👎 feedback | 📋 planned |
+| iOS app (SwiftUI): today's episode, history, player with chapters, paper cards, top 10, transcript | 🚧 runs on sample data |
+| Publish episodes + `feed.json` to GitHub Releases (read by the app) | 🔜 next |
+| 👍/👎 feedback in the app | 📋 later |
 | Several podcasts (topics, sources, frequency each); PubMed, journals | 📋 planned |
 | Ranking that learns from your feedback | 📋 planned |
 
@@ -177,6 +179,28 @@ Secrets to create (repo → Settings → Secrets and variables → Actions):
 
 ---
 
+## iOS app
+
+`ios/` holds a SwiftUI app (iOS 26.1+, Xcode 26). It shows today's episode (summary, play
+button, one card per paper with *why it matters to you*, the Zotero link, abstract/PDF links and
+a button to play that paper's chapter), the history of episodes, the top 10 of each day and the
+transcript. The player keeps playing in the background, has lock-screen controls (±15/30 s,
+next/previous chapter), speed control, and remembers where you stopped in every episode.
+
+It reads `feed.json` from the repo's rolling `feed` GitHub release (not published yet). Until
+then, debug builds show a bundled sample episode (`ios/Ausculta/Preview Content/`, voiced with
+macOS `say`).
+
+```bash
+open ios/Ausculta.xcodeproj   # then ⌘R (iPhone simulator, "My Mac (Designed for iPad)", or your iPhone)
+```
+
+In Xcode, *Editor → Canvas* (⌥⌘↩) shows a live preview of the file being edited; every view has
+a `#Preview` with the sample episode. Files added under `ios/Ausculta/` are picked up
+automatically (synchronized folder).
+
+---
+
 ## Repository structure
 
 ```
@@ -229,6 +253,19 @@ ausculta/
 │       ├── assemble.py     Timeline with context-dependent pauses and reaction overlaps,
 │       │                   stereo placement, ffmpeg finishing, MP3 with chapters.
 │       └── ambience.py     Generated background: room tone + light crackling fire.
+├── ios/                    iPhone app (SwiftUI).
+│   ├── Ausculta.xcodeproj  Xcode project (synchronized folder: no file list to maintain).
+│   ├── Info.plist          Background audio.
+│   └── Ausculta/
+│       ├── AuscultaApp.swift   Entry point.
+│       ├── Models/Feed.swift   The feed.json contract: Feed, Episode, Paper, Chapter, TopEntry,
+│       │                       Transcript.
+│       ├── Services/       FeedStore (downloads + caches feed.json), AudioPlayer (AVPlayer,
+│       │                   background audio, lock screen, chapters, listening positions).
+│       ├── Views/          Today, Episodes, Episode, PaperCard, Top10, Transcript, Player,
+│       │                   MiniPlayer.
+│       ├── Assets.xcassets App icon, artwork, accent colour.
+│       └── Preview Content/  Sample feed, transcript and audio (debug builds and previews only).
 ├── tests/                  Unit tests (arXiv/bioRxiv parsing, text extraction, LLM output and
 │                           refusal handling, script fallback chain, Zotero matching and
 │                           anchors, audio assembly, prompts).
@@ -276,8 +313,8 @@ ausculta/
    subscribe in Apple Podcasts with "Follow a Show by URL".
 3. **Quality** — claim-checking pass against the papers, richer pronunciation dictionary,
    intro/outro music.
-4. **iOS app (SwiftUI)** — today's episode on top, history, background playback, chapters,
-   paper cards (why picked, arXiv/PDF links), 👍/👎 per paper. Requires a Mac with Xcode.
+4. **iOS app (SwiftUI)** — done on sample data (see *iOS app*); next: publish the real feed,
+   install on the iPhone / TestFlight, then 👍/👎 per paper.
 5. **Multiple podcasts** — one config per podcast (topics, sources, frequency, length, voices);
    new source adapters (bioRxiv/medRxiv, PubMed, journal RSS, Semantic Scholar).
 6. **Learning from feedback** — 👍/👎 update the profile and train a small reranker.

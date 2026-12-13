@@ -17,3 +17,11 @@ dist/
 .vscode/
 .idea/
 .DS_Store
+
+# Machine-specific notes for Claude Code (one per computer)
+CLAUDE.local.md
+
+# Xcode
+xcuserdata/
+DerivedData/
+*.xcuserstate

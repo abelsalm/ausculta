@@ -53,12 +53,16 @@ weekly `project mappping.canvas` in `Abel/TODO (currently)/`).
   into the method's details is welcome, as long as each step is explained.
 
 ## Environment
+Machine-specific notes go in `CLAUDE.local.md` (gitignored, one per computer; the Mac used
+for the iOS app has its own). The section below is the Linux workstation that runs the pipeline.
 - Conda env `ausculta` (Python 3.12; Kokoro deps don't support 3.13). Use
   `/home/asalmona/miniconda3/envs/ausculta/bin/python` / `.../bin/ausculta` / `.../bin/pytest`.
 - CPU only (no NVIDIA GPU). torch is the CPU wheel.
 - `ffmpeg` and `espeak-ng` are installed system-wide.
 
 ## Rules
+- iOS app in `ios/` (SwiftUI, iOS 26.1+). Its data contract is `ios/Ausculta/Models/Feed.swift`
+  (= feed.json, snake_case keys): keep it in sync with what the pipeline publishes.
 - LLM calls go through `src/ausculta/llm.py` → `claude -p` (headless Claude Code, user's
   subscription). Do not add the Anthropic API/SDK or API keys. Do not use `--bare` (it forces API-key auth).
   Keep calls minimal: custom system prompt, `--tools ""`, `--json-schema`, no session persistence.

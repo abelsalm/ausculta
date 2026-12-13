@@ -1,0 +1,133 @@
+import Foundation
+
+// The app's data contract: `feed.json`, published by the daily GitHub Actions run.
+// JSON keys are snake_case (Python side); the decoder converts them, so `duration_s`
+// becomes `durationS`, `audio_url` becomes `audioUrl`, etc.
+
+struct Feed: Codable, Hashable {
+    var podcast: String
+    var updated: String?            // ISO 8601, when the feed was last written
+    var episodes: [Episode]
+}
+
+/// One episode: `episode.json` of the pipeline + its audio URL, chapters and top 10.
+struct Episode: Codable, Hashable, Identifiable {
+    var episode: String             // "2026-12-13" (the episode id)
+    var title: String
+    var summary: String
+    var durationS: Double
+    var audioUrl: URL?
+    var transcriptUrl: URL?
+    var chapters: [Chapter]?
+    var papers: [Paper]
+    var top10: [TopEntry]?
+
+    var id: String { episode }
+    var allChapters: [Chapter] { chapters ?? [] }
+    var allTop10: [TopEntry] { top10 ?? [] }
+
+    var date: Date? { Episode.dayFormatter.date(from: episode) }
+
+    static let dayFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
+
+    /// The chapter that starts the segment about this paper.
+    func chapter(for paper: Paper) -> Chapter? {
+        allChapters.first { $0.paperId == paper.id }
+    }
+}
+
+struct Chapter: Codable, Hashable, Identifiable {
+    var title: String
+    var paperId: String?
+    var startS: Double
+    var id: Double { startS }
+}
+
+struct Paper: Codable, Hashable, Identifiable {
+    var id: String                  // arXiv id or bioRxiv DOI
+    var source: String              // arxiv | biorxiv | doi
+    var title: String
+    var why: String                 // why it matters to the listener
+    var url: URL?
+    var pdfUrl: URL?
+    var authors: [String]
+    var zoteroAnchor: ZoteroAnchor?
+
+    var sourceLabel: String {
+        switch source {
+        case "arxiv": "arXiv"
+        case "biorxiv": "bioRxiv"
+        default: source.uppercased()
+        }
+    }
+
+    /// "Gregor, Tank et al." style.
+    var shortAuthors: String { Paper.shortAuthors(authors) }
+
+    static func shortAuthors(_ authors: [String]) -> String {
+        let last = authors.map { $0.split(separator: " ").last.map(String.init) ?? $0 }
+        switch last.count {
+        case 0: return ""
+        case 1: return last[0]
+        case 2: return "\(last[0]) & \(last[1])"
+        default: return "\(last[0]), \(last[1]) et al."
+        }
+    }
+}
+
+/// The paper of the user's Zotero library the hosts linked a pick to.
+struct ZoteroAnchor: Codable, Hashable {
+    var zoteroKey: String
+    var title: String
+    var firstAuthor: String?
+    var year: String?
+    var similarity: Double
+    var samePaper: Bool?
+
+    var citation: String {
+        [firstAuthor, year].compactMap { $0 }.joined(separator: " ")
+    }
+}
+
+/// One of the day's 10 best-scored candidates (picked or not).
+struct TopEntry: Codable, Hashable, Identifiable {
+    var id: String
+    var title: String
+    var score: Double               // reranker score, 0–10
+    var picked: Bool
+    var summary: String
+    var reason: String
+    var url: URL?
+    var source: String?
+}
+
+/// The script, as published for the transcript view (speech markup already removed).
+struct Transcript: Codable, Hashable {
+    var segments: [Segment]
+
+    struct Segment: Codable, Hashable, Identifiable {
+        var title: String
+        var paperId: String?
+        var turns: [Turn]
+        var id: String { title + (paperId ?? "") }
+    }
+
+    struct Turn: Codable, Hashable {
+        var speaker: String
+        var text: String
+    }
+}
+
+extension JSONDecoder {
+    static let ausculta: JSONDecoder = {
+        let d = JSONDecoder()
+        d.keyDecodingStrategy = .convertFromSnakeCase
+        return d
+    }()
+}
