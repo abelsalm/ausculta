@@ -101,7 +101,7 @@ audio:
   loudness_lufs: -16    # podcast loudness standard
   ambience:             # background, generated (no audio files)
     enabled: true
-    room_db: -42        # room tone, dB below the speech level
+    room_db: -40        # room tone, dB below the speech level
     fire_db: -30        # crackling fire, dB below the speech level (raise to hear it more)
-    focus_db: -36       # smooth "focus" noise under everything
+    focus_db: -32       # smooth "focus" noise under everything
     fade_s: 3
