@@ -46,3 +46,23 @@ def test_build_command_has_no_tools_and_schema():
     assert json.loads(cmd[cmd.index("--json-schema") + 1]) == {"type": "object"}
     assert cmd[cmd.index("--fallback-model") + 1] == "fallback-m"
     assert "--bare" not in cmd  # --bare would require an API key
+
+
+def test_auth_error_is_not_retried(monkeypatch):
+    import subprocess
+
+    from ausculta import llm
+
+    calls = []
+
+    def fake_run(*a, **k):
+        calls.append(1)
+        return subprocess.CompletedProcess(a, 1, stdout="", stderr="Failed to authenticate. API Error: 401")
+
+    monkeypatch.setattr(llm.subprocess, "run", fake_run)
+    monkeypatch.setattr(llm.time, "sleep", lambda s: None)
+    try:
+        llm.call("x", model="m", effort="low", schema={"type": "object"}, system_prompt="s", label="t")
+    except llm.LLMError as e:
+        assert "authentication failed" in str(e)
+    assert len(calls) == 1

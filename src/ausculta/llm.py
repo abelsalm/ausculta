@@ -113,6 +113,9 @@ def call(prompt: str, *, model: str, effort: str, system_prompt: str, schema: di
             raise RefusalError(f"{label}: {e}") from e
         except (LLMError, subprocess.TimeoutExpired) as e:
             last_err = e
+            if re.search(r"Failed to authenticate|401|Invalid bearer token|Not logged in", str(e)):
+                raise LLMError(f"{label}: Claude authentication failed (check the login or "
+                               f"CLAUDE_CODE_OAUTH_TOKEN): {e}") from e  # retrying won't help
             if attempt < retries:
                 time.sleep(20 * (attempt + 1))
                 continue

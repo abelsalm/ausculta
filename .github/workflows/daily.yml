@@ -48,6 +48,7 @@ jobs:
       NOTIFY: ${{ github.event_name == 'schedule' || inputs.notify }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       HF_HUB_DISABLE_PROGRESS_BARS: "1"
+      TQDM_DISABLE: "1"
       PYTHONUNBUFFERED: "1"
     steps:
       - uses: actions/checkout@v4
@@ -73,6 +74,17 @@ jobs:
 
       - name: Claude Code
         run: npm install -g --silent @anthropic-ai/claude-code
+
+      - name: Check the Claude token
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          out=$(echo "Reply with the single word OK." | claude -p --model claude-haiku-5-5 --tools "" 2>&1) || true
+          if ! echo "$out" | grep -qw "OK"; then
+            echo "::error::Claude did not answer. Is the CLAUDE_CODE_OAUTH_TOKEN secret a valid token from 'claude setup-token'? Answer: ${out:0:200}"
+            exit 1
+          fi
+          echo "Claude token OK"
 
       - name: Restore models (SPECTER, Kokoro)
         uses: actions/cache@v4
