@@ -1,8 +1,8 @@
 # ausculta — notes for Claude Code
 
 Personal daily podcast from new arXiv papers. See README.md for the full description,
-pipeline and repository structure. **Keep README.md up to date** (status table, structure tree,
-usage) whenever features or files change — the user asked for this explicitly.
+pipeline and repository structure. **Keep README.md up to date** (quick start, app, structure tree,
+usage, roadmap) whenever features or files change — the user asked for this explicitly.
 
 ## Who the podcast is for (use this to tune the profile, ranking and script prompts)
 The listener is the user: first-year PhD student, applied maths / ML background (École des
@@ -81,4 +81,6 @@ for the iOS app has its own). The section below is the Linux workstation that ru
   existing clips; never regenerate the script or the clips for that.
 - arXiv API: at most 1 request / 3 s (enforced in `sources/arxiv.py`).
 - `data/` is gitignored. Commit locally; push only when the user says so.
+- Commit messages: no `Co-Authored-By: Claude` line or other Claude attribution (the user wants
+  to be the only author on GitHub).
 - Tests (`pytest`) must not hit the network or call Claude.
