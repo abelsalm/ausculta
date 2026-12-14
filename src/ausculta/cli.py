@@ -85,7 +85,8 @@ def voice(
     out.mkdir(parents=True, exist_ok=True)
     lex = kokoro_tts.load_lexicon()
     for host in cfg.script.hosts:
-        audio = kokoro_tts.synth(kokoro_tts.apply_lexicon(text, lex), host.voice, cfg.tts)
+        audio = kokoro_tts.synth(kokoro_tts.apply_lexicon(text, lex), host.voice, cfg.tts,
+                                 lang_code=kokoro_tts.host_lang(host, cfg.tts))
         path = out / f"{host.name}_{host.voice}_{cfg.tts.speed}.wav"
         sf.write(path, audio, cfg.tts.sample_rate)
         typer.echo(f"{path}  ({len(audio) / cfg.tts.sample_rate:.1f}s)")

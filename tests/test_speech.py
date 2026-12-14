@@ -132,3 +132,14 @@ def test_backchannel_overlaid_in_long_turn(tmp_path: Path):
     without, _ = build_waveform([clips], cfg, script, AudioCfg(stereo_pan=0.5))
     assert with_bc.shape == without.shape
     assert np.abs(with_bc[5030:5230]).sum() > 0 == np.abs(without[5030:5230]).sum()
+
+
+def test_host_language_matches_voices():
+    """Kokoro voice names start with the language letter (a…, b…): a host's voice and blend
+    partners must all match its lang_code (British voices with American G2P sound wrong)."""
+    from ausculta.config import load_podcast
+    from ausculta.tts.kokoro_tts import host_lang
+    cfg = load_podcast()
+    for h in cfg.script.hosts:
+        lang = host_lang(h, cfg.tts)
+        assert all(v[0] == lang for v in [h.voice, *h.blend_with]), h.name

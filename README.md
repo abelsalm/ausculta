@@ -73,7 +73,9 @@ Claude subscription instead of a paid API.
    15 and 20 minutes (a warning is printed otherwise).
    If the model's safety classifier refuses a paper (see *Known issues*), that paper is retried
    with the fallback model, then with its abstract only, then skipped — the episode is still made.
-7. **tts** — Kokoro-82M synthesises each turn with its host's voice, slowed down slightly.
+7. **tts** — Kokoro-82M synthesises each turn with its host's voice, slowed down slightly
+   (Maya: American `af_heart`; Leo: British `bm_george`, read with Kokoro's British English
+   pronunciation: each host can have its own `lang_code`).
    Each episode, a host's voice gets 15–35 % of a second voice of the same kind mixed in
    (random choice, varying a little from turn to turn), so it never sounds exactly the same.
    Each turn's speed varies a little with the `pace` the writer chose (slow / normal / lively)

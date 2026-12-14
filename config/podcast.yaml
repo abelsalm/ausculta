@@ -64,12 +64,16 @@ script:
     - name: Maya
       voice: af_heart
       blend_with: [af_bella, af_aoede, af_kore]
+    # Leo: British George (Dec 2026; am_michael sounded flat). British voices need lang_code b
+    # and British blend partners; a smaller blend keeps George recognisable.
     - name: Leo
-      voice: am_michael
-      blend_with: [am_fenrir, am_puck]
+      voice: bm_george
+      lang_code: b
+      blend_with: [bm_fable, bm_daniel]
+      blend_share: [0.1, 0.2]
 
 tts:
-  lang_code: a          # Kokoro: a = American English, b = British English
+  lang_code: a          # Kokoro: a = American English, b = British English (a host can override)
   speed: 0.924          # < 1.0 = slower speech (0.88 + 5 %)
   blend_jitter: 0.04    # ± variation of the voice blend from turn to turn
   pace_factors: {slow: 0.95, normal: 1.0, lively: 1.05}  # per-turn pace chosen by the writer

@@ -49,6 +49,10 @@ class Host(BaseModel):
     # and share within blend_share), so the host sounds slightly different every day.
     blend_with: list[str] = Field(default_factory=list)
     blend_share: tuple[float, float] = (0.15, 0.35)
+    # Kokoro language of this host (a = American, b = British English); default tts.lang_code.
+    # A British voice (bf_*/bm_*) needs "b" to get British pronunciations; blend it only with
+    # voices of the same language.
+    lang_code: str | None = None
 
 
 class ScriptCfg(BaseModel):
