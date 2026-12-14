@@ -4,7 +4,7 @@
 
 <h1 align="center">ausculta</h1>
 
-<p align="center"><em>Latin: "listen!"</em> · Your research field, as a daily podcast made for you.</p>
+<p align="center"><em>ausculta! --- listen!</em> · Your research field, as a daily podcast made for you</p>
 
 ---
 
