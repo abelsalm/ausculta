@@ -1,8 +1,8 @@
 {
- "podcast": "Ausculta Daily",
  "updated": "2026-12-13T05:10:00Z",
  "episodes": [
   {
+   "podcast": "phd",
    "episode": "2026-12-13",
    "title": "Positional error that scales, a regeneration time course, and unbalanced transport",
    "summary": "A sample episode to test the app: three papers on positional information, a spatial time course with replicates, and mapping cells with unbalanced optimal transport.",
@@ -191,6 +191,7 @@
    ]
   },
   {
+   "podcast": "phd",
    "episode": "2026-12-12",
    "title": "Older sample: gap genes and information bottlenecks",
    "summary": "A second sample episode, so the history has more than one entry.",
@@ -259,6 +260,177 @@
      "reason": "Continues the OT-in-expression-space line after LUNA, with an explicit way to handle cell-type imbalance between the scRNA-seq and the spatial data."
     }
    ]
+  },
+  {
+   "podcast": "economics",
+   "episode": "2026-12-10",
+   "title": "Slow central banks, and optimal transport on the job market",
+   "summary": "A sample weekly economics episode: why interest rates move in small steps, and how matching workers to firms is an optimal transport problem.",
+   "duration_s": 80.5,
+   "audio_url": "sample-episode.m4a",
+   "transcript_url": null,
+   "chapters": [
+    {
+     "title": "Intro",
+     "paper_id": null,
+     "start_s": 0
+    },
+    {
+     "title": "Rate smoothing",
+     "paper_id": "sample.e001",
+     "start_s": 16.24
+    },
+    {
+     "title": "Matching workers and firms",
+     "paper_id": "sample.e002",
+     "start_s": 41.43
+    }
+   ],
+   "papers": [
+    {
+     "id": "sample.e001",
+     "source": "arxiv",
+     "title": "Why do central banks move slowly? A model of rate smoothing (sample)",
+     "why": "A clear entry point into monetary policy: the model explains a stylised fact with very little machinery.",
+     "url": "https://arxiv.org",
+     "pdf_url": null,
+     "authors": [
+      "Clara Weiss",
+      "Hugo Martin"
+     ],
+     "zotero_anchor": null
+    },
+    {
+     "id": "sample.e002",
+     "source": "arxiv",
+     "title": "Optimal transport for matching workers and firms (sample)",
+     "why": "Economists use the same optimal transport you use for cells: a bridge between the two fields.",
+     "url": "https://arxiv.org",
+     "pdf_url": null,
+     "authors": [
+      "Marco Bianchi",
+      "Yuki Tanaka",
+      "Ella Ford"
+     ],
+     "zotero_anchor": null
+    }
+   ],
+   "top10": [
+    {
+     "id": "sample.e001",
+     "title": "Why do central banks move slowly? A model of rate smoothing (sample)",
+     "score": 8,
+     "picked": true,
+     "url": "https://arxiv.org",
+     "source": "arxiv",
+     "summary": "Sample summary, two sentences long. The real one is written by the reranker.",
+     "reason": "A clear entry point into monetary policy: the model explains a stylised fact with very little machinery."
+    },
+    {
+     "id": "sample.e002",
+     "title": "Optimal transport for matching workers and firms (sample)",
+     "score": 7,
+     "picked": true,
+     "url": "https://arxiv.org",
+     "source": "arxiv",
+     "summary": "Sample summary, two sentences long. The real one is written by the reranker.",
+     "reason": "Economists use the same optimal transport you use for cells: a bridge between the two fields."
+    }
+   ]
+  },
+  {
+   "podcast": "economics",
+   "episode": "2026-12-03",
+   "title": "Older sample: inflation expectations",
+   "summary": "An older weekly economics sample.",
+   "duration_s": 80.5,
+   "audio_url": "sample-episode.m4a",
+   "transcript_url": null,
+   "chapters": [
+    {
+     "title": "Intro",
+     "paper_id": null,
+     "start_s": 0
+    },
+    {
+     "title": "Rate smoothing",
+     "paper_id": "sample.e001",
+     "start_s": 16.24
+    },
+    {
+     "title": "Matching workers and firms",
+     "paper_id": "sample.e002",
+     "start_s": 41.43
+    }
+   ],
+   "papers": [
+    {
+     "id": "sample.e001",
+     "source": "arxiv",
+     "title": "Why do central banks move slowly? A model of rate smoothing (sample)",
+     "why": "A clear entry point into monetary policy: the model explains a stylised fact with very little machinery.",
+     "url": "https://arxiv.org",
+     "pdf_url": null,
+     "authors": [
+      "Clara Weiss",
+      "Hugo Martin"
+     ],
+     "zotero_anchor": null
+    },
+    {
+     "id": "sample.e002",
+     "source": "arxiv",
+     "title": "Optimal transport for matching workers and firms (sample)",
+     "why": "Economists use the same optimal transport you use for cells: a bridge between the two fields.",
+     "url": "https://arxiv.org",
+     "pdf_url": null,
+     "authors": [
+      "Marco Bianchi",
+      "Yuki Tanaka",
+      "Ella Ford"
+     ],
+     "zotero_anchor": null
+    }
+   ],
+   "top10": [
+    {
+     "id": "sample.e001",
+     "title": "Why do central banks move slowly? A model of rate smoothing (sample)",
+     "score": 8,
+     "picked": true,
+     "url": "https://arxiv.org",
+     "source": "arxiv",
+     "summary": "Sample summary, two sentences long. The real one is written by the reranker.",
+     "reason": "A clear entry point into monetary policy: the model explains a stylised fact with very little machinery."
+    },
+    {
+     "id": "sample.e002",
+     "title": "Optimal transport for matching workers and firms (sample)",
+     "score": 7,
+     "picked": true,
+     "url": "https://arxiv.org",
+     "source": "arxiv",
+     "summary": "Sample summary, two sentences long. The real one is written by the reranker.",
+     "reason": "Economists use the same optimal transport you use for cells: a bridge between the two fields."
+    }
+   ]
+  }
+ ],
+ "podcasts": [
+  {
+   "id": "phd",
+   "name": "Spatial biology",
+   "frequency": "daily",
+   "order": 0,
+   "description": "Spatial transcriptomics, positional information, morphogenesis, optimal transport."
+  },
+  {
+   "id": "economics",
+   "name": "Economics",
+   "frequency": "weekly",
+   "order": 1,
+   "collapsed": true,
+   "description": "A weekly look at economics papers, to learn the field."
   }
  ]
 }

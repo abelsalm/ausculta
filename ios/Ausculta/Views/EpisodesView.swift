@@ -1,19 +1,30 @@
 import SwiftUI
 
-/// All episodes, newest first.
+/// All episodes, newest first; one foldable section per topic when there are several.
 struct EpisodesView: View {
     @Environment(FeedStore.self) private var store
-    @Environment(AudioPlayer.self) private var player
 
     var body: some View {
-        List(store.episodes) { episode in
-            NavigationLink(value: episode) {
-                EpisodeRow(episode: episode)
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 26) {
+                if store.hasSections {
+                    ForEach(store.podcasts) { podcast in
+                        let episodes = store.episodes(of: podcast)
+                        TopicSection(podcast: podcast, page: "episodes",
+                                     subtitle: "\(episodes.count) episode\(episodes.count == 1 ? "" : "s")") {
+                            EpisodeList(episodes: episodes)
+                        }
+                    }
+                } else {
+                    EpisodeList(episodes: store.episodes)
+                }
             }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 8)
+            .padding(.bottom, 24)
         }
-        .listStyle(.plain)
+        .paperBackground()
         .navigationTitle("Episodes")
-        .navigationDestination(for: Episode.self) { EpisodeView(episode: $0) }
         .refreshable { await store.refresh() }
         .overlay {
             if store.episodes.isEmpty && !store.isLoading {
@@ -24,35 +35,63 @@ struct EpisodesView: View {
     }
 }
 
+/// Episodes in one ink card, separated by thin lines.
+struct EpisodeList: View {
+    let episodes: [Episode]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(episodes) { episode in
+                NavigationLink(value: episode) {
+                    EpisodeRow(episode: episode)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 12)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                if episode != episodes.last {
+                    Rectangle().fill(Color.ink.opacity(0.15)).frame(height: 1).padding(.leading, 72)
+                }
+            }
+        }
+        .inkCard(blob: .leaf)
+    }
+}
+
 struct EpisodeRow: View {
     @Environment(AudioPlayer.self) private var player
     let episode: Episode
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
-            VStack(spacing: 2) {
+            VStack(spacing: 0) {
                 Text(episode.date?.formatted(.dateTime.day()) ?? "")
-                    .font(.title2.weight(.semibold).monospacedDigit())
+                    .font(.title2.weight(.bold).monospacedDigit())
+                    .fontDesign(.serif)
                 Text(episode.date?.formatted(.dateTime.month(.abbreviated)) ?? "")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.secondary)
+                    .font(.caption2.weight(.bold))
                     .textCase(.uppercase)
             }
-            .frame(width: 44)
+            .foregroundStyle(Color.ink)
+            .frame(width: 46, height: 50)
+            .background(Color.blush, in: .rect(cornerRadius: 12))
+            .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Color.ink, lineWidth: 1.2) }
 
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 5) {
                 Text(episode.title)
                     .font(.headline)
+                    .fontDesign(.serif)
+                    .foregroundStyle(Color.ink)
                     .lineLimit(2)
                 Text(episode.papers.map(\.title).joined(separator: " · "))
-                    .font(.subheadline)
+                    .font(.footnote)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
                 HStack(spacing: 8) {
                     if player.isCurrent(episode) && player.isPlaying {
                         Image(systemName: "waveform")
                             .symbolEffect(.variableColor.iterative)
-                            .foregroundStyle(.tint)
+                            .foregroundStyle(Color.leafDeep)
                     }
                     Text("\(Fmt.minutes(episode.durationS)) · \(episode.papers.count) paper\(episode.papers.count == 1 ? "" : "s")")
                     ProgressPill(episode: episode)
@@ -60,8 +99,12 @@ struct EpisodeRow: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
             }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.tertiary)
+                .padding(.top, 4)
         }
-        .padding(.vertical, 6)
     }
 }
 
@@ -75,16 +118,16 @@ struct ProgressPill: View {
         if ListeningProgress.isFinished(episode) && position < 1 {
             Label("Played", systemImage: "checkmark")
                 .labelStyle(.titleAndIcon)
-                .foregroundStyle(.tint)
+                .foregroundStyle(Color.leafDeep)
         } else if position > 5 {
             Text("\(Fmt.minutes(episode.durationS - position)) left")
-                .foregroundStyle(.tint)
+                .foregroundStyle(Color.leafDeep)
         }
     }
 }
 
 #Preview {
-    NavigationStack { EpisodesView() }
+    NavigationStack { EpisodesView().appDestinations() }
         .environment(FeedStore(feed: Sample.feed))
         .environment(AudioPlayer())
 }

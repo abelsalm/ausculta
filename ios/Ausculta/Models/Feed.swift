@@ -5,14 +5,28 @@ import Foundation
 // becomes `durationS`, `audio_url` becomes `audioUrl`, etc.
 
 struct Feed: Codable, Hashable {
-    var podcast: String
+    var podcasts: [Podcast]?        // the topics; if absent, derived from the episodes
     var updated: String?            // ISO 8601, when the feed was last written
     var episodes: [Episode]
 }
 
+/// One podcast = one topic, with its own sources, frequency and length
+/// (e.g. the PhD topics daily, economics weekly).
+struct Podcast: Codable, Hashable, Identifiable {
+    var id: String                  // "phd", "economics"
+    var name: String                // "Spatial biology"
+    var frequency: String?          // daily | weekly | monthly…
+    var description: String?
+    var order: Int?                 // position in the app (smaller = higher); default 100
+    var collapsed: Bool?            // folded by default in the app (less important topics)
+
+    var sortKey: Int { order ?? 100 }
+}
+
 /// One episode: `episode.json` of the pipeline + its audio URL, chapters and top 10.
 struct Episode: Codable, Hashable, Identifiable {
-    var episode: String             // "2026-12-13" (the episode id)
+    var podcast: String?            // the Podcast id; nil = the single default podcast
+    var episode: String             // "2026-12-13" (unique within a podcast)
     var title: String
     var summary: String
     var durationS: Double
@@ -22,7 +36,7 @@ struct Episode: Codable, Hashable, Identifiable {
     var papers: [Paper]
     var top10: [TopEntry]?
 
-    var id: String { episode }
+    var id: String { "\(podcast ?? "default")/\(episode)" }
     var allChapters: [Chapter] { chapters ?? [] }
     var allTop10: [TopEntry] { top10 ?? [] }
 

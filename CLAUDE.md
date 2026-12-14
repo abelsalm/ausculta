@@ -62,7 +62,10 @@ for the iOS app has its own). The section below is the Linux workstation that ru
 
 ## Rules
 - iOS app in `ios/` (SwiftUI, iOS 26.1+). Its data contract is `ios/Ausculta/Models/Feed.swift`
-  (= feed.json, snake_case keys): keep it in sync with what the pipeline publishes.
+  (= feed.json, snake_case keys): keep it in sync with what the pipeline publishes. The feed is
+  multi-topic (`podcasts` + `podcast` id per episode) even though the pipeline makes one podcast
+  today: when "several podcasts" is implemented, publish into this same format. App style follows
+  `logau.png` (pink paper, leaf green, ink outlines): use the colours of `Views/Theme.swift`.
 - LLM calls go through `src/ausculta/llm.py` → `claude -p` (headless Claude Code, user's
   subscription). Do not add the Anthropic API/SDK or API keys. Do not use `--bare` (it forces API-key auth).
   Keep calls minimal: custom system prompt, `--tools ""`, `--json-schema`, no session persistence.

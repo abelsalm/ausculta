@@ -18,6 +18,29 @@ final class FeedStore {
     }
     var latest: Episode? { episodes.first }
 
+    /// Topics in display order. When the feed lists none, one per podcast id seen in the episodes.
+    var podcasts: [Podcast] {
+        if let listed = feed?.podcasts, !listed.isEmpty {
+            return listed.sorted { ($0.sortKey, $0.name) < ($1.sortKey, $1.name) }
+        }
+        var seen: [String] = []
+        for e in episodes where !seen.contains(e.podcast ?? "default") { seen.append(e.podcast ?? "default") }
+        return seen.map { Podcast(id: $0, name: $0 == "default" ? "Ausculta" : $0.capitalized) }
+    }
+
+    /// More than one topic: the app shows foldable sections.
+    var hasSections: Bool { podcasts.count > 1 }
+
+    func episodes(of podcast: Podcast) -> [Episode] {
+        episodes.filter { ($0.podcast ?? "default") == podcast.id }
+    }
+
+    func latest(of podcast: Podcast) -> Episode? { episodes(of: podcast).first }
+
+    func podcast(of episode: Episode) -> Podcast? {
+        podcasts.first { $0.id == (episode.podcast ?? "default") }
+    }
+
     init(feed: Feed? = nil) {
         if let feed {
             self.feed = feed

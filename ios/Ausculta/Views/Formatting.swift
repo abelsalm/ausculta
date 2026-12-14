@@ -25,3 +25,18 @@ enum Fmt {
         return d.formatted(.dateTime.day().month(.abbreviated))
     }
 }
+
+extension Fmt {
+    /// "Today", "Yesterday", "3 days ago", else "13 Dec".
+    static func relativeDay(_ episode: Episode, now: Date = .now) -> String {
+        guard let d = episode.date else { return episode.episode }
+        let cal = Calendar.current
+        let days = cal.dateComponents([.day], from: cal.startOfDay(for: d), to: cal.startOfDay(for: now)).day ?? 0
+        switch days {
+        case 0: return "Today"
+        case 1: return "Yesterday"
+        case 2...6: return "\(days) days ago"
+        default: return shortDay(episode)
+        }
+    }
+}

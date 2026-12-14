@@ -5,15 +5,25 @@ struct Top10View: View {
     let episode: Episode
 
     var body: some View {
-        List {
-            Section {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(episode.allTop10.enumerated()), id: \.element.id) { i, entry in
                     Top10Row(rank: i + 1, entry: entry)
+                        .padding(14)
+                    if i < episode.allTop10.count - 1 {
+                        Rectangle().fill(Color.ink.opacity(0.15)).frame(height: 1).padding(.leading, 46)
+                    }
                 }
-            } footer: {
-                Text("Score = relevance to your profile given by the reranker (0–10).")
             }
+            .inkCard(blob: .leaf)
+            .padding(20)
+            Text("Score = relevance to your profile, given by the reranker (0–10). Tap a paper for more.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 24)
+                .padding(.bottom, 24)
         }
+        .paperBackground()
         .navigationTitle("Top 10 · \(Fmt.shortDay(episode))")
         .navigationBarTitleDisplayMode(.inline)
         .overlay {
@@ -30,44 +40,46 @@ struct Top10Row: View {
     @State private var expanded = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text("\(rank)")
-                    .font(.subheadline.weight(.bold).monospacedDigit())
-                    .foregroundStyle(entry.picked ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-                    .frame(width: 22, alignment: .trailing)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(entry.title)
-                        .font(.subheadline.weight(.semibold))
-                    HStack(spacing: 8) {
-                        ScoreBadge(score: entry.score, picked: entry.picked)
-                        if entry.picked {
-                            Label("In the episode", systemImage: "headphones")
-                                .font(.caption.weight(.medium))
-                                .foregroundStyle(.tint)
-                        }
-                        if let source = entry.source {
-                            Text(source == "biorxiv" ? "bioRxiv" : source == "arxiv" ? "arXiv" : source)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text("\(rank)")
+                .font(.headline.weight(.bold).monospacedDigit())
+                .fontDesign(.serif)
+                .foregroundStyle(entry.picked ? Color.leafDeep : .secondary)
+                .frame(width: 22, alignment: .trailing)
+            VStack(alignment: .leading, spacing: 7) {
+                Text(entry.title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.ink)
+                HStack(spacing: 8) {
+                    ScoreBadge(score: entry.score, picked: entry.picked)
+                    if entry.picked {
+                        Label("In the episode", systemImage: "headphones")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Color.leafDeep)
                     }
-                    Text(entry.summary)
+                    if let source = entry.source {
+                        Text(source == "biorxiv" ? "bioRxiv" : source == "arxiv" ? "arXiv" : source)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Text(entry.summary)
+                    .font(.footnote)
+                    .foregroundStyle(Color.ink.opacity(0.7))
+                    .lineLimit(expanded ? nil : 3)
+                if expanded {
+                    Text("\(Text(entry.picked ? "Why chosen:" : "Why not chosen:").bold()) \(entry.reason)")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(expanded ? nil : 3)
-                    if expanded {
-                        Text("\(Text(entry.picked ? "Why chosen:" : "Why not chosen:").bold()) \(entry.reason)")
-                            .font(.footnote)
-                        if let url = entry.url {
-                            Link(destination: url) { Label("Open the paper", systemImage: "safari") }
-                                .font(.footnote.weight(.medium))
-                        }
+                        .foregroundStyle(Color.ink)
+                    if let url = entry.url {
+                        Link(destination: url) { Label("Open the paper", systemImage: "safari") }
+                            .font(.footnote.weight(.semibold))
+                            .tint(Color.leafDeep)
                     }
                 }
             }
+            Spacer(minLength: 0)
         }
-        .padding(.vertical, 4)
         .contentShape(.rect)
         .onTapGesture { withAnimation(.snappy) { expanded.toggle() } }
     }
@@ -79,10 +91,12 @@ struct ScoreBadge: View {
 
     var body: some View {
         Text("\(Int(score.rounded()))/10")
-            .font(.caption.weight(.semibold).monospacedDigit())
+            .font(.caption.weight(.bold).monospacedDigit())
+            .foregroundStyle(Color.ink)
             .padding(.horizontal, 7)
             .padding(.vertical, 2)
-            .background(picked ? AnyShapeStyle(.tint.opacity(0.18)) : AnyShapeStyle(.quaternary), in: .capsule)
+            .background(picked ? Color.leaf : Color.blush, in: .capsule)
+            .overlay { Capsule().strokeBorder(Color.ink, lineWidth: 1) }
     }
 }
 

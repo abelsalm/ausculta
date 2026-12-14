@@ -11,28 +11,14 @@ struct TranscriptView: View {
     var body: some View {
         Group {
             if let transcript {
-                List {
-                    ForEach(Array(transcript.segments.enumerated()), id: \.offset) { i, segment in
-                        Section {
-                            ForEach(Array(segment.turns.enumerated()), id: \.offset) { _, turn in
-                                TurnRow(turn: turn, isFirstHost: turn.speaker == firstSpeaker)
-                            }
-                        } header: {
-                            HStack {
-                                Text(segment.title)
-                                Spacer()
-                                if let chapter = chapter(for: segment, index: i) {
-                                    Button {
-                                        player.play(episode, from: chapter.startS)
-                                    } label: {
-                                        Image(systemName: "play.circle.fill").font(.title3)
-                                    }
-                                }
-                            }
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 22) {
+                        ForEach(Array(transcript.segments.enumerated()), id: \.offset) { i, segment in
+                            segmentView(segment, index: i)
                         }
                     }
+                    .padding(20)
                 }
-                .listStyle(.plain)
             } else if let error {
                 ContentUnavailableView("Transcript unavailable", systemImage: "text.quote",
                                        description: Text(error))
@@ -40,12 +26,39 @@ struct TranscriptView: View {
                 ProgressView()
             }
         }
+        .paperBackground()
         .navigationTitle("Transcript")
         .navigationBarTitleDisplayMode(.inline)
         .task {
             do { transcript = try await store.transcript(for: episode) }
             catch { self.error = (error as? FeedError)?.message ?? error.localizedDescription }
         }
+    }
+
+    private func segmentView(_ segment: Transcript.Segment, index: Int) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text(segment.title)
+                    .font(.headline)
+                    .fontDesign(.serif)
+                    .foregroundStyle(Color.ink)
+                Spacer()
+                if let chapter = chapter(for: segment, index: index) {
+                    Button {
+                        player.play(episode, from: chapter.startS)
+                    } label: {
+                        Image(systemName: "play.circle.fill").font(.title2)
+                            .foregroundStyle(Color.leafDeep)
+                    }
+                    .buttonStyle(.borderless)
+                }
+            }
+            ForEach(Array(segment.turns.enumerated()), id: \.offset) { _, turn in
+                TurnRow(turn: turn, isFirstHost: turn.speaker == firstSpeaker)
+            }
+        }
+        .padding(16)
+        .inkCard(blob: index.isMultiple(of: 2) ? .blush : .leaf)
     }
 
     private var firstSpeaker: String? { transcript?.segments.first?.turns.first?.speaker }
@@ -64,13 +77,13 @@ struct TurnRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(turn.speaker)
-                .font(.caption.weight(.bold))
-                .foregroundStyle(isFirstHost ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.indigo))
+                .font(.caption.weight(.heavy))
+                .textCase(.uppercase)
+                .foregroundStyle(isFirstHost ? Color.leafDeep : Color.plum)
             Text(turn.text)
                 .font(.callout)
+                .foregroundStyle(Color.ink)
         }
-        .listRowSeparator(.hidden)
-        .padding(.vertical, 2)
     }
 }
 

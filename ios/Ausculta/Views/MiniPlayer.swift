@@ -11,6 +11,7 @@ struct MiniPlayer: View {
                 .resizable()
                 .frame(width: 32, height: 32)
                 .clipShape(.rect(cornerRadius: 8))
+                .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Color.ink, lineWidth: 1) }
             VStack(alignment: .leading, spacing: 0) {
                 Text(player.episode?.title ?? "")
                     .font(.subheadline.weight(.semibold))
@@ -33,7 +34,7 @@ struct MiniPlayer: View {
             }
         }
         .buttonStyle(.borderless)
-        .foregroundStyle(.primary)
+        .foregroundStyle(Color.ink)
         .padding(.horizontal, 16)
         .contentShape(.rect)
         .onTapGesture(perform: open)

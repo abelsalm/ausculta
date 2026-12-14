@@ -1,60 +1,68 @@
 import SwiftUI
 
-/// One episode: header, play button, paper cards, chapters, links to the top 10 and transcript.
+/// One episode as a page (from the Episodes tab).
 struct EpisodeView: View {
     @Environment(FeedStore.self) private var store
-    @Environment(AudioPlayer.self) private var player
     let episode: Episode
-    var isToday = false
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
-                if store.usingSample {
-                    Label("Sample episode: no feed is published yet.", systemImage: "info.circle")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-                header
-                PlayButton(episode: episode)
-                papers
-                chapters
-                more
-            }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 32)
+            EpisodeContent(episode: episode, showTopic: store.hasSections)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 32)
         }
-        .navigationTitle(isToday ? "Today" : Fmt.shortDay(episode))
-        .navigationBarTitleDisplayMode(isToday ? .large : .inline)
-        .navigationDestination(for: EpisodeLink.self) { link in
-            switch link {
-            case .top10(let e): Top10View(episode: e)
-            case .transcript(let e): TranscriptView(episode: e)
-            }
+        .paperBackground()
+        .navigationTitle(Fmt.shortDay(episode))
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// The body of an episode: header, play button, paper cards, chapters, top 10 and transcript.
+/// Used by EpisodeView and inside the Today sections.
+struct EpisodeContent: View {
+    @Environment(FeedStore.self) private var store
+    let episode: Episode
+    var showTopic = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 26) {
+            header
+            PlayButton(episode: episode)
+            papers
+            chapters
+            more
         }
     }
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(Fmt.longDay(episode))
-                .font(.footnote.weight(.semibold))
-                .textCase(.uppercase)
-                .foregroundStyle(.tint)
+            HStack(spacing: 8) {
+                Text(Fmt.longDay(episode))
+                    .font(.footnote.weight(.bold))
+                    .textCase(.uppercase)
+                    .foregroundStyle(Color.leafDeep)
+                if showTopic, let podcast = store.podcast(of: episode) {
+                    Tag(text: podcast.name, fill: .leaf)
+                }
+            }
             Text(episode.title)
                 .font(.title.weight(.bold))
                 .fontDesign(.serif)
+                .foregroundStyle(Color.ink)
             Text("\(Fmt.minutes(episode.durationS)) · \(episode.papers.count) paper\(episode.papers.count == 1 ? "" : "s")")
-                .font(.subheadline)
+                .font(.subheadline.weight(.medium))
                 .foregroundStyle(.secondary)
+            SquiggleLine(waves: 10, seed: Double(episode.episode.utf8.reduce(0) { $0 + Int($1) } % 7), height: 14)
+                .frame(maxWidth: 220)
+                .padding(.vertical, 2)
             Text(episode.summary)
                 .font(.body)
-                .foregroundStyle(.secondary)
-                .padding(.top, 4)
+                .foregroundStyle(Color.ink.opacity(0.75))
         }
     }
 
     private var papers: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 18) {
             SectionTitle("In this episode")
             ForEach(Array(episode.papers.enumerated()), id: \.element.id) { i, paper in
                 PaperCard(episode: episode, paper: paper, number: i + 1)
@@ -64,15 +72,17 @@ struct EpisodeView: View {
 
     @ViewBuilder private var chapters: some View {
         if !episode.allChapters.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 12) {
                 SectionTitle("Chapters")
                 VStack(spacing: 0) {
                     ForEach(episode.allChapters) { chapter in
                         ChapterRow(episode: episode, chapter: chapter)
-                        if chapter != episode.allChapters.last { Divider().padding(.leading, 64) }
+                        if chapter != episode.allChapters.last {
+                            Rectangle().fill(Color.ink.opacity(0.15)).frame(height: 1).padding(.leading, 64)
+                        }
                     }
                 }
-                .background(.background.secondary, in: .rect(cornerRadius: 20))
+                .inkCard(blob: .leaf)
             }
         }
     }
@@ -83,13 +93,13 @@ struct EpisodeView: View {
                 MoreRow(title: "Top 10 of the day", subtitle: "The best candidates, and why they were or weren't picked",
                         systemImage: "list.number")
             }
-            Divider().padding(.leading, 56)
+            Rectangle().fill(Color.ink.opacity(0.15)).frame(height: 1).padding(.leading, 56)
             NavigationLink(value: EpisodeLink.transcript(episode)) {
                 MoreRow(title: "Transcript", subtitle: "The full conversation", systemImage: "text.quote")
             }
         }
         .buttonStyle(.plain)
-        .background(.background.secondary, in: .rect(cornerRadius: 20))
+        .inkCard(blob: .blush)
     }
 }
 
@@ -102,7 +112,10 @@ struct SectionTitle: View {
     let text: String
     init(_ text: String) { self.text = text }
     var body: some View {
-        Text(text).font(.title3.weight(.semibold))
+        Text(text)
+            .font(.title3.weight(.bold))
+            .fontDesign(.serif)
+            .foregroundStyle(Color.ink)
     }
 }
 
@@ -117,7 +130,7 @@ struct PlayButton: View {
         let position = current ? player.currentTime : ListeningProgress.position(of: episode)
         let duration = current && player.duration > 0 ? player.duration : episode.durationS
 
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 14) {
             Button {
                 player.playOrToggle(episode)
             } label: {
@@ -125,18 +138,32 @@ struct PlayButton: View {
                       systemImage: playing ? "pause.fill" : "play.fill")
                     .font(.headline)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 15)
                     .contentTransition(.symbolEffect(.replace))
             }
-            .buttonStyle(.glassProminent)
-            .controlSize(.large)
+            .buttonStyle(InkButtonStyle())
             .disabled(episode.audioUrl == nil)
 
             if position > 5 {
-                ProgressView(value: min(position / max(duration, 1), 1))
-                    .tint(.accentColor)
+                InkProgressBar(value: min(position / max(duration, 1), 1))
             }
         }
+    }
+}
+
+/// Thin ink-outlined bar filled with leaf green.
+struct InkProgressBar: View {
+    let value: Double
+
+    var body: some View {
+        GeometryReader { geo in
+            Capsule().fill(Color.card)
+                .overlay(alignment: .leading) {
+                    Capsule().fill(Color.leaf).frame(width: max(8, geo.size.width * value))
+                }
+                .overlay { Capsule().strokeBorder(Color.ink, lineWidth: 1.2) }
+        }
+        .frame(height: 8)
     }
 }
 
@@ -152,21 +179,23 @@ struct ChapterRow: View {
         } label: {
             HStack(spacing: 14) {
                 Text(Fmt.clock(chapter.startS))
-                    .font(.subheadline.monospacedDigit())
-                    .foregroundStyle(isCurrent ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                    .font(.subheadline.weight(.medium).monospacedDigit())
+                    .foregroundStyle(isCurrent ? Color.leafDeep : .secondary)
                     .frame(width: 50, alignment: .leading)
                 Text(chapter.title)
-                    .font(.subheadline.weight(isCurrent ? .semibold : .regular))
+                    .font(.subheadline.weight(isCurrent ? .bold : .regular))
+                    .foregroundStyle(Color.ink)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if isCurrent && player.isPlaying {
                     Image(systemName: "waveform")
                         .symbolEffect(.variableColor.iterative)
-                        .foregroundStyle(.tint)
+                        .foregroundStyle(Color.leafDeep)
                 }
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
+            .background(isCurrent ? Color.leaf.opacity(0.25) : .clear)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -182,10 +211,10 @@ struct MoreRow: View {
         HStack(spacing: 14) {
             Image(systemName: systemImage)
                 .font(.title3)
-                .foregroundStyle(.tint)
+                .foregroundStyle(Color.leafDeep)
                 .frame(width: 26)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.body.weight(.medium))
+                Text(title).font(.body.weight(.semibold)).foregroundStyle(Color.ink)
                 Text(subtitle).font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
@@ -199,7 +228,7 @@ struct MoreRow: View {
 }
 
 #Preview {
-    NavigationStack { EpisodeView(episode: Sample.episode) }
+    NavigationStack { EpisodeView(episode: Sample.episode).appDestinations() }
         .environment(FeedStore(feed: Sample.feed))
         .environment(AudioPlayer())
 }

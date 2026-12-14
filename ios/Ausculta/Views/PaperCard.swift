@@ -11,22 +11,20 @@ struct PaperCard: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 Text("\(number)")
-                    .font(.caption.weight(.bold))
-                    .frame(width: 22, height: 22)
-                    .background(.tint.opacity(0.18), in: .circle)
-                    .foregroundStyle(.tint)
-                Text(paper.sourceLabel)
-                    .font(.caption.weight(.semibold))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(.quaternary, in: .capsule)
+                    .font(.caption.weight(.heavy))
+                    .foregroundStyle(Color.ink)
+                    .frame(width: 24, height: 24)
+                    .background(Color.leaf, in: .circle)
+                    .overlay { Circle().strokeBorder(Color.ink, lineWidth: 1.2) }
+                Tag(text: paper.sourceLabel, fill: .blush)
                 Spacer()
                 if let chapter = episode.chapter(for: paper) {
                     Button {
                         player.play(episode, from: chapter.startS)
                     } label: {
                         Label(Fmt.clock(chapter.startS), systemImage: "play.circle.fill")
-                            .font(.subheadline.weight(.medium).monospacedDigit())
+                            .font(.subheadline.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(Color.leafDeep)
                     }
                     .buttonStyle(.borderless)
                 }
@@ -36,6 +34,7 @@ struct PaperCard: View {
                 Text(paper.title)
                     .font(.headline)
                     .fontDesign(.serif)
+                    .foregroundStyle(Color.ink)
                 if !paper.authors.isEmpty {
                     Text(paper.shortAuthors)
                         .font(.subheadline)
@@ -45,11 +44,12 @@ struct PaperCard: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 Text("Why it matters to you")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.tint)
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(Color.leafDeep)
                     .textCase(.uppercase)
                 Text(paper.why)
                     .font(.callout)
+                    .foregroundStyle(Color.ink)
             }
 
             if let anchor = paper.zoteroAnchor {
@@ -68,35 +68,41 @@ struct PaperCard: View {
                     Image(systemName: "square.and.arrow.up")
                 }
             }
-            .font(.subheadline.weight(.medium))
+            .font(.subheadline.weight(.semibold))
             .buttonStyle(.bordered)
+            .tint(Color.leafDeep)
             .controlSize(.small)
         }
         .padding(16)
-        .background(.background.secondary, in: .rect(cornerRadius: 20))
+        .inkCard(blob: .blush)
     }
 }
 
-/// "In your library: Bryan 2024 — …" (or "already in your library").
+/// "Connects to your library: Bryan 2024 — …" (or "already in your library").
 struct AnchorView: View {
     let anchor: ZoteroAnchor
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "books.vertical.fill")
-                .foregroundStyle(.tint)
+                .foregroundStyle(Color.leafDeep)
             VStack(alignment: .leading, spacing: 2) {
                 Text(anchor.samePaper == true ? "Already in your library" : "Connects to your library")
-                    .font(.caption.weight(.semibold))
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(Color.ink)
                 Text(anchor.citation.isEmpty ? anchor.title : "\(anchor.citation) — \(anchor.title)")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.ink.opacity(0.7))
                     .lineLimit(3)
             }
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.tint.opacity(0.08), in: .rect(cornerRadius: 12))
+        .background(Color.leaf.opacity(0.3), in: .rect(cornerRadius: 12))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12)
+                .strokeBorder(Color.ink.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+        }
     }
 }
 
@@ -105,5 +111,6 @@ struct AnchorView: View {
         PaperCard(episode: Sample.episode, paper: Sample.episode.papers[0], number: 1)
             .padding()
     }
+    .paperBackground()
     .environment(AudioPlayer())
 }

@@ -187,9 +187,20 @@ a button to play that paper's chapter), the history of episodes, the top 10 of e
 transcript. The player keeps playing in the background, has lock-screen controls (±15/30 s,
 next/previous chapter), speed control, and remembers where you stopped in every episode.
 
+**Several topics.** The feed can hold several podcasts (`podcasts` in feed.json: id, name,
+frequency, order, `collapsed`), e.g. the PhD topics daily and economics weekly. The app then shows
+one foldable section per topic on both pages (Today: each topic's latest episode, still playable
+when folded; Episodes: each topic's history). Less important topics can be folded by default;
+the app remembers what you fold. With a single podcast there are no sections. The pipeline
+itself still makes one podcast; several configs are on the roadmap.
+
+**Style** follows the logo (`logau.png`): pale pink paper, leaf green, black ink outlines with a
+coloured blob offset behind cards, a hand-drawn sound-wave squiggle (`Views/Theme.swift`, colours
+in `Assets.xcassets`, light and dark variants).
+
 It reads `feed.json` from the repo's rolling `feed` GitHub release (not published yet). Until
 then, debug builds show a bundled sample episode (`ios/Ausculta/Preview Content/`, voiced with
-macOS `say`).
+macOS `say`), with a second, weekly "Economics" topic to show the sections.
 
 ```bash
 open ios/Ausculta.xcodeproj   # then ⌘R (iPhone simulator, "My Mac (Designed for iPad)", or your iPhone)
@@ -262,15 +273,17 @@ ausculta/
 │       │                       Transcript.
 │       ├── Services/       FeedStore (downloads + caches feed.json), AudioPlayer (AVPlayer,
 │       │                   background audio, lock screen, chapters, listening positions).
-│       ├── Views/          Today, Episodes, Episode, PaperCard, Top10, Transcript, Player,
-│       │                   MiniPlayer.
-│       ├── Assets.xcassets App icon, artwork, accent colour.
+│       ├── Views/          Today, Episodes, Episode, TopicSection (foldable topic), PaperCard,
+│       │                   Top10, Transcript, Player, MiniPlayer; Theme (colours, ink cards,
+│       │                   squiggle).
+│       ├── Assets.xcassets App icon and artwork (from logau.png), colour palette.
 │       └── Preview Content/  Sample feed, transcript and audio (debug builds and previews only).
 ├── tests/                  Unit tests (arXiv/bioRxiv parsing, text extraction, LLM output and
 │                           refusal handling, script fallback chain, Zotero matching and
 │                           anchors, audio assembly, prompts).
 │                           No network or LLM calls.
 ├── data/                   (gitignored) database, caches, usage log, episodes.
+├── logau.png               The logo (app icon, artwork, colours of the app).
 ├── CLAUDE.md               Notes for Claude Code when working on this repo.
 └── pyproject.toml          Package definition and dependencies.
 ```
