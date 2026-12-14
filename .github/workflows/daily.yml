@@ -7,7 +7,9 @@
 #   NTFY_TOPIC               ntfy.sh topic your phone is subscribed to (optional)
 #
 # Logs are public on a public repo, so the pipeline runs with --quiet (no paper
-# titles, no Zotero matches). The episode is uploaded as a workflow artifact.
+# titles, no Zotero matches). The episode is uploaded as a workflow artifact, and
+# published for the iOS app: a GitHub Release per episode (episode-<podcast id>-<date>:
+# MP3 + transcript) and feed.json on the rolling `feed` release (read by the app).
 
 name: daily episode
 
@@ -35,7 +37,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: read
+  contents: write   # create the releases the iOS app reads
 
 jobs:
   episode:
@@ -133,11 +135,36 @@ jobs:
             data/episodes/${{ env.EPISODE }}/chapters.json
           if-no-files-found: ignore
 
+      - name: Publish for the app (GitHub Releases + feed.json)
+        id: publish
+        if: success() && env.UNTIL == 'assemble'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dir="data/episodes/$EPISODE"
+          if [ ! -f "$dir/episode.mp3" ]; then echo "No episode to publish."; exit 0; fi
+          podcast=$(python -c "from ausculta.config import load_podcast; print(load_podcast().id)")
+          tag="episode-$podcast-$EPISODE"
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/$tag"
+          mkdir -p feed
+          gh release download feed -p feed.json -D feed 2>/dev/null || echo "No feed yet: starting one."
+          ausculta publish --episode "$EPISODE" --base-url "$base" --feed feed/feed.json
+          title=$(python -c "import json; print(json.load(open('$dir/episode.json'))['title'])")
+          gh release view "$tag" > /dev/null 2>&1 || gh release create "$tag" --latest=false \
+            --title "$EPISODE · $title" --notes "Episode of $EPISODE ($podcast). Listen in the ausculta iOS app."
+          gh release upload "$tag" "$dir/episode.mp3" "$dir/publish/transcript.json" "$dir/publish/entry.json" --clobber
+          gh release view feed > /dev/null 2>&1 || gh release create feed --latest=false \
+            --title "Feed (iOS app)" --notes "feed.json, read by the ausculta iOS app. Updated by every daily run."
+          gh release upload feed feed/feed.json --clobber
+          echo "url=https://github.com/$GITHUB_REPOSITORY/releases/tag/$tag" >> "$GITHUB_OUTPUT"
+          echo "Published $tag"
+
       - name: Notify phone
         if: always() && env.NOTIFY == 'true'
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           JOB_STATUS: ${{ job.status }}
+          RELEASE_URL: ${{ steps.publish.outputs.url }}
         run: |
           [ -n "$NTFY_TOPIC" ] || exit 0
           dir="data/episodes/$EPISODE"
@@ -145,8 +172,9 @@ jobs:
             title="ausculta failed"; msg="The $EPISODE run failed. Tap to see the logs."; tags="warning"
           elif [ -f "$dir/episode.mp3" ]; then
             title="New episode ($EPISODE)"
-            msg=$(python -c "import json; d=json.load(open('$dir/episode.json')); print(f\"{d['title']} — {d['duration_s']/60:.0f} min. Tap, then download the artifact.\")")
+            msg=$(python -c "import json; d=json.load(open('$dir/episode.json')); print(f\"{d['title']} — {d['duration_s']/60:.0f} min. Open ausculta to listen.\")")
             tags="headphones"
+            [ -n "$RELEASE_URL" ] && RUN_URL="$RELEASE_URL"
           elif [ "$UNTIL" != "assemble" ]; then
             title="ausculta test run ($UNTIL)"; msg="Stopped after '$UNTIL' as asked."; tags="test_tube"
           else

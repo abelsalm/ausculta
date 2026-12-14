@@ -1,4 +1,4 @@
-"""Command line: `ausculta run`, `ausculta redo`, `ausculta voice`, `ausculta usage`."""
+"""Command line: `ausculta run | redo | publish | voice | usage`."""
 
 from __future__ import annotations
 
@@ -89,6 +89,25 @@ def voice(
         path = out / f"{host.name}_{host.voice}_{cfg.tts.speed}.wav"
         sf.write(path, audio, cfg.tts.sample_rate)
         typer.echo(f"{path}  ({len(audio) / cfg.tts.sample_rate:.1f}s)")
+
+
+@app.command()
+def publish(
+    episode: str = typer.Option(None, help="Episode id (default: today)."),
+    base_url: str = typer.Option(..., help="URL the episode's files are served from "
+                                           "(its GitHub release download URL)."),
+    feed: Path = typer.Option(..., help="feed.json to update (created if missing)."),
+):
+    """Write the app files of an episode (publish/entry.json, publish/transcript.json) and add
+    it to feed.json. Uploading is done by the GitHub workflow."""
+    from . import publish as pub
+
+    episode = episode or date.today().isoformat()
+    ep = DATA_DIR / "episodes" / episode
+    if not (ep / "episode.json").exists():
+        raise typer.BadParameter(f"no finished episode in {ep}")
+    entry = pub.publish(ep, load_podcast(), base_url, feed)
+    typer.echo(f"Published {entry['podcast']}/{entry['episode']} into {feed}")
 
 
 @app.command()

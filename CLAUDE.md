@@ -66,6 +66,9 @@ for the iOS app has its own). The section below is the Linux workstation that ru
   multi-topic (`podcasts` + `podcast` id per episode) even though the pipeline makes one podcast
   today: when "several podcasts" is implemented, publish into this same format. App style follows
   `logau.png` (pink paper, leaf green, ink outlines): use the colours of `Views/Theme.swift`.
+- Publishing: `src/ausculta/publish.py` writes feed.json entries; `.github/workflows/daily.yml`
+  uploads to GitHub Releases (`episode-<id>-<date>`, rolling `feed`). Don't change a podcast's
+  `id` in config/podcast.yaml once published (it is in the tags and the feed).
 - LLM calls go through `src/ausculta/llm.py` → `claude -p` (headless Claude Code, user's
   subscription). Do not add the Anthropic API/SDK or API keys. Do not use `--bare` (it forces API-key auth).
   Keep calls minimal: custom system prompt, `--tools ""`, `--json-schema`, no session persistence.

@@ -2,6 +2,14 @@
 
 name: "Ausculta Daily"
 
+# How the iOS app shows this podcast (one podcast = one topic). `id` is used in the
+# GitHub release tags (episode-<id>-<date>) and in feed.json: don't change it once published.
+id: phd
+topic: "Spatial biology"
+frequency: daily
+order: 0
+collapsed: false
+
 fetch:
   # "auto": use the daily RSS announcements; if empty (weekends/holidays),
   # fall back to the arXiv API over the last `lookback_days`.

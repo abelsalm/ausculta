@@ -27,9 +27,9 @@ Claude subscription instead of a paid API.
 | Two-host script (Claude Sonnet 5.5) | ✅ working |
 | Local speech synthesis (Kokoro-82M, CPU) + MP3 with chapters | ✅ working |
 | Automatic daily run (GitHub Actions) + phone notification (ntfy) | ✅ working |
-| Private podcast feed (RSS) on free storage → listen in any podcast app | 🔜 next |
+| Podcast RSS feed (listen in any podcast app) | 📋 planned |
 | iOS app (SwiftUI): today's episode, history, player with chapters, paper cards, top 10, transcript | 🚧 runs on sample data |
-| Publish episodes + `feed.json` to GitHub Releases (read by the app) | 🔜 next |
+| Publish episodes + `feed.json` to GitHub Releases (read by the app) | ✅ working |
 | 👍/👎 feedback in the app | 📋 later |
 | Several podcasts (topics, sources, frequency each); PubMed, journals | 📋 planned |
 | Ranking that learns from your feedback | 📋 planned |
@@ -130,6 +130,7 @@ ausculta run --quiet              # hide paper titles and Zotero matches (public
 ausculta run --mode api --lookback 4   # force the API over the last 4 days
 ausculta redo script              # redo the script (and tts + assemble) for today
 ausculta voice "Some text" --speed 0.85   # hear both voices, to tune voices/speed
+ausculta publish --base-url URL --feed feed.json   # app files of an episode + add it to feed.json (used by CI)
 ausculta usage                    # Claude token usage so far
 pytest                            # tests
 ```
@@ -149,13 +150,18 @@ exists**. So you can read `ranked.json` or `script.md`, delete what you want red
 | `clips/` | one WAV per spoken turn (TTS resumes from here if interrupted) |
 | `episode.mp3` | the episode (stereo, with chapters) |
 | `chapters.json`, `episode.json` | chapter times; metadata, paper links and the Zotero anchor used (for the feed / app) |
+| `publish/entry.json`, `publish/transcript.json` | the episode as listed in the app's feed.json; the transcript without speech markup |
 
 ---
 
 ## Automation (GitHub Actions)
 
 `.github/workflows/daily.yml` makes the episode every morning on GitHub's free Linux runner
-(about 04:30 UTC) and uploads it as a workflow artifact. It can also be started by hand:
+(about 04:30 UTC), uploads it as a workflow artifact and **publishes it for the iOS app**: a
+GitHub Release `episode-<podcast id>-<date>` with the MP3, `transcript.json` and `entry.json`,
+and `feed.json` (all episodes) on the rolling `feed` release, which the app downloads. The phone
+notification opens the episode's release. The workflow needs `contents: write` for this (set in
+the file); the releases are public, like the repo — including the Zotero titles the hosts link to. It can also be started by hand:
 repo → **Actions → daily episode → Run workflow**, with an optional episode id and a
 "stop after stage" choice (e.g. `rerank` for a cheap test).
 
@@ -192,14 +198,15 @@ frequency, order, `collapsed`), e.g. the PhD topics daily and economics weekly. 
 one foldable section per topic on both pages (Today: each topic's latest episode, still playable
 when folded; Episodes: each topic's history). Less important topics can be folded by default;
 the app remembers what you fold. With a single podcast there are no sections. The pipeline
-itself still makes one podcast; several configs are on the roadmap.
+itself still makes one podcast (its `id`, `topic`, `frequency`… are set in `config/podcast.yaml`);
+several configs are on the roadmap.
 
 **Style** follows the logo (`logau.png`): pale pink paper, leaf green, black ink outlines with a
 coloured blob offset behind cards, a hand-drawn sound-wave squiggle (`Views/Theme.swift`, colours
 in `Assets.xcassets`, light and dark variants).
 
-It reads `feed.json` from the repo's rolling `feed` GitHub release (not published yet). Until
-then, debug builds show a bundled sample episode (`ios/Ausculta/Preview Content/`, voiced with
+It reads `feed.json` from the repo's rolling `feed` GitHub release (written by the daily run).
+While none exists, debug builds show a bundled sample episode (`ios/Ausculta/Preview Content/`, voiced with
 macOS `say`), with a second, weekly "Economics" topic to show the sections.
 
 ```bash
@@ -218,7 +225,7 @@ automatically (synchronized folder).
 ausculta/
 ├── .github/workflows/
 │   └── daily.yml           Daily run on GitHub Actions: install, caches, `ausculta run --quiet`,
-│                           artifact upload, ntfy notification.
+│                           artifact upload, publish to GitHub Releases + feed.json, ntfy.
 ├── config/
 │   ├── profile.yaml        Your research profile: interests, arXiv categories, bioRxiv subject
 │   │                       areas, key papers, keyword/author boosts. Drives filtering and reranking.
@@ -226,13 +233,15 @@ ausculta/
 │                           models and effort, episode length, host names and voices, speech
 │                           speed and pauses, MP3 bitrate.
 ├── src/ausculta/
-│   ├── cli.py              Command line (`ausculta run | redo | voice | usage`).
+│   ├── cli.py              Command line (`ausculta run | redo | publish | voice | usage`).
 │   ├── pipeline.py         Runs the stages in order, saves every intermediate file, skips
 │   │                       stages already done.
 │   ├── config.py           Loads and validates the two YAML files.
 │   ├── models.py           Shared data objects: Paper, Pick, Anchor, Script (segments → turns).
 │   ├── store.py            SQLite (data/ausculta.sqlite): papers seen, papers already featured
 │   │                       (never repeated), episodes, cached embeddings.
+│   ├── publish.py          App files of an episode (entry.json, transcript.json) and feed.json
+│   │                       merge; the uploads to GitHub Releases are done by the workflow.
 │   ├── llm.py              Wrapper around `claude -p` (headless Claude Code): small prompt, no
 │   │                       tools, JSON-schema output, retries, usage log in data/usage.jsonl.
 │   ├── zotero.py           Zotero anchors: loads your library (web API in CI → local API →
@@ -322,8 +331,8 @@ ausculta/
 
 1. **Daily automation** — cron on this machine, or GitHub Actions (headless Claude Code with a
    token from `claude setup-token`, Kokoro on the runner's CPU).
-2. **Private podcast feed** — `feed.xml` + MP3s on free storage (Cloudflare R2 or GitHub Pages);
-   subscribe in Apple Podcasts with "Follow a Show by URL".
+2. **Podcast feed** — done for the app (GitHub Releases + feed.json); an RSS `feed.xml` next to
+   it would also let any podcast app follow the show.
 3. **Quality** — claim-checking pass against the papers, richer pronunciation dictionary,
    intro/outro music.
 4. **iOS app (SwiftUI)** — done on sample data (see *iOS app*); next: publish the real feed,

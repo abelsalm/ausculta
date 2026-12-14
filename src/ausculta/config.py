@@ -127,6 +127,12 @@ class AudioCfg(BaseModel):
 
 class PodcastCfg(BaseModel):
     name: str
+    # How the iOS app lists this podcast (one podcast = one topic; see publish.py).
+    id: str = "main"              # stable id, used in release tags and the feed
+    topic: str | None = None      # section title in the app (default: name)
+    frequency: str = "daily"      # shown in the app
+    order: int = 0                # position among topics in the app (smaller = higher)
+    collapsed: bool = False       # folded by default in the app (less important topics)
     fetch: FetchCfg = FetchCfg()
     biorxiv: BiorxivCfg = BiorxivCfg()
     filter: FilterCfg = FilterCfg()
