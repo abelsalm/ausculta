@@ -72,6 +72,11 @@ final class AudioPlayer {
         play()
     }
 
+    /// Load an episode where it was left, without playing.
+    func prepare(_ episode: Episode) {
+        if !isCurrent(episode) { load(episode, at: ListeningProgress.position(of: episode)) }
+    }
+
     func play() {
         guard player.currentItem != nil else { return }
         try? AVAudioSession.sharedInstance().setActive(true)

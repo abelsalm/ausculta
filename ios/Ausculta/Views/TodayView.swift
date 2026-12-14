@@ -23,6 +23,7 @@ struct TodayView: View {
                     empty
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 20)
             .padding(.bottom, 32)
         }

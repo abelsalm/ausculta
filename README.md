@@ -18,6 +18,15 @@ It is **almost free to run**: filtering and speech synthesis run locally on CPU 
 free runners), and the two LLM steps use your Claude subscription through Claude Code, not a
 paid API.
 
+<p align="center">
+  <img src="docs/screenshots/today.png" alt="Today: the episode, its summary and the papers" width="19%">
+  <img src="docs/screenshots/downloading.png" alt="A new episode downloading: the logo fills up" width="19%">
+  <img src="docs/screenshots/player.png" alt="The player, with chapters" width="19%">
+  <img src="docs/screenshots/top10.png" alt="The day's top 10 papers" width="19%">
+  <img src="docs/screenshots/transcript.png" alt="The transcript" width="19%">
+</p>
+<p align="center"><sub>Today's episode · a new episode downloading · the player · the day's top 10 · the transcript</sub></p>
+
 ---
 
 ## Quick start
@@ -132,7 +141,9 @@ system prompt, no tools, no saved session, JSON output. `ausculta usage` shows t
 
 The app looks for a new episode when it starts, when you come back to it, and when you pull
 down. With no feed yet, debug builds show sample episodes. In Xcode, *Editor → Canvas* (⌥⌘↩)
-shows a live preview of every screen.
+shows a live preview of every screen. For screenshots, debug builds accept a launch argument
+that opens a screen on the latest episode: `-screen episodes | player | top10 | transcript |
+downloading` (e.g. `xcrun simctl launch booted com.abelsalmona.ausculta -screen player`).
 
 ---
 
@@ -215,6 +226,7 @@ ausculta/
 │       │                   Transcript, Player, MiniPlayer, DownloadFog, Theme.
 │       ├── Assets.xcassets Icon, artwork and colours (from logau.png).
 │       └── Preview Content/  Sample feed and audio (debug builds and previews only).
+├── docs/screenshots/       App screenshots used in this README.
 ├── tests/                  Unit tests, no network or LLM calls.
 ├── logau.png               The logo.
 ├── CLAUDE.md               Notes for Claude Code.

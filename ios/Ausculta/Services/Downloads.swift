@@ -81,6 +81,13 @@ final class Downloads {
         }
     }
 
+    #if DEBUG
+    /// Screenshots: show an episode as downloading at a fixed progress.
+    func simulateDownloading(_ episode: Episode, progress: Double) {
+        states[episode.id] = .downloading(progress)
+    }
+    #endif
+
     // MARK: delegate callbacks (main queue)
 
     fileprivate func progress(task: Int, written: Int64, expected: Int64) {
