@@ -100,6 +100,8 @@ struct EpisodeRow: View {
                 .foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
+            DownloadBadge(episode: episode)
+                .padding(.top, 4)
             Image(systemName: "chevron.right")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(.tertiary)
@@ -128,6 +130,5 @@ struct ProgressPill: View {
 
 #Preview {
     NavigationStack { EpisodesView().appDestinations() }
-        .environment(FeedStore(feed: Sample.feed))
-        .environment(AudioPlayer())
+        .previewEnvironment()
 }

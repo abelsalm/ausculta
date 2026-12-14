@@ -112,5 +112,5 @@ struct AnchorView: View {
             .padding()
     }
     .paperBackground()
-    .environment(AudioPlayer())
+    .previewEnvironment()
 }

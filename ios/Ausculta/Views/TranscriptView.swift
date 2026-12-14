@@ -89,6 +89,5 @@ struct TurnRow: View {
 
 #Preview {
     NavigationStack { TranscriptView(episode: Sample.episode) }
-        .environment(FeedStore(feed: Sample.feed))
-        .environment(AudioPlayer())
+        .previewEnvironment()
 }

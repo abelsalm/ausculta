@@ -39,6 +39,5 @@ extension View {
 
 #Preview {
     RootView()
-        .environment(FeedStore(feed: Sample.feed))
-        .environment(AudioPlayer())
+        .previewEnvironment()
 }

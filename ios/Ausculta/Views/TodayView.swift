@@ -95,12 +95,12 @@ struct FoldedEpisode: View {
             .buttonStyle(.plain)
         }
         .padding(14)
+        .downloadFog(episode, logoWidth: 90, showsLabel: false)
         .inkCard(blob: .leaf, radius: 18, offset: CGSize(width: 4, height: 5))
     }
 }
 
 #Preview {
     NavigationStack { TodayView().appDestinations() }
-        .environment(FeedStore(feed: Sample.feed))
-        .environment(AudioPlayer())
+        .previewEnvironment()
 }

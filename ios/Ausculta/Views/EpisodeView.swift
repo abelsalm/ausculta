@@ -26,8 +26,11 @@ struct EpisodeContent: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 26) {
-            header
-            PlayButton(episode: episode)
+            VStack(alignment: .leading, spacing: 26) {
+                header
+                PlayButton(episode: episode)
+            }
+            .downloadFog(episode)
             papers
             chapters
             more
@@ -229,6 +232,5 @@ struct MoreRow: View {
 
 #Preview {
     NavigationStack { EpisodeView(episode: Sample.episode).appDestinations() }
-        .environment(FeedStore(feed: Sample.feed))
-        .environment(AudioPlayer())
+        .previewEnvironment()
 }

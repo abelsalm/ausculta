@@ -124,7 +124,8 @@ final class AudioPlayer {
 
     private func load(_ episode: Episode, at seconds: Double) {
         saveProgress()
-        guard let url = episode.audioUrl else { return }
+        // The downloaded file if there is one (offline), else stream from GitHub.
+        guard let url = Downloads.localFile(for: episode) ?? episode.audioUrl else { return }
         self.episode = episode
         duration = episode.durationS
         currentTime = seconds

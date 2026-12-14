@@ -193,6 +193,12 @@ a button to play that paper's chapter), the history of episodes, the top 10 of e
 transcript. The player keeps playing in the background, has lock-screen controls (±15/30 s,
 next/previous chapter), speed control, and remembers where you stopped in every episode.
 
+**Downloads.** When the app finds a new episode it downloads the MP3 to the phone (~12 MB,
+seconds on Wi-Fi) and plays it from there, offline; older episodes stream. While it downloads,
+the episode's header is under a pink fog with the logo on top, coloured in from left to right
+as the download advances. The 5 latest episodes of each topic are kept. The app looks for a new
+episode when it starts, when you come back to it (at most once a minute) and when you pull down.
+
 **Several topics.** The feed can hold several podcasts (`podcasts` in feed.json: id, name,
 frequency, order, `collapsed`), e.g. the PhD topics daily and economics weekly. The app then shows
 one foldable section per topic on both pages (Today: each topic's latest episode, still playable
@@ -280,11 +286,12 @@ ausculta/
 │       ├── AuscultaApp.swift   Entry point.
 │       ├── Models/Feed.swift   The feed.json contract: Feed, Episode, Paper, Chapter, TopEntry,
 │       │                       Transcript.
-│       ├── Services/       FeedStore (downloads + caches feed.json), AudioPlayer (AVPlayer,
-│       │                   background audio, lock screen, chapters, listening positions).
+│       ├── Services/       FeedStore (downloads + caches feed.json), Downloads (episode MP3s on
+│       │                   the phone, with progress), AudioPlayer (AVPlayer, background audio,
+│       │                   lock screen, chapters, listening positions).
 │       ├── Views/          Today, Episodes, Episode, TopicSection (foldable topic), PaperCard,
-│       │                   Top10, Transcript, Player, MiniPlayer; Theme (colours, ink cards,
-│       │                   squiggle).
+│       │                   Top10, Transcript, Player, MiniPlayer, DownloadFog (logo progress);
+│       │                   Theme (colours, ink cards, squiggle).
 │       ├── Assets.xcassets App icon and artwork (from logau.png), colour palette.
 │       └── Preview Content/  Sample feed, transcript and audio (debug builds and previews only).
 ├── tests/                  Unit tests (arXiv/bioRxiv parsing, text extraction, LLM output and
