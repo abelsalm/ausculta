@@ -4,8 +4,8 @@ import Observation
 /// Downloads `feed.json` from GitHub, keeps the last copy on disk for offline use.
 @Observable
 final class FeedStore {
-    /// Rolling "feed" release of the repo; the daily run replaces its feed.json asset.
-    static let feedURL = URL(string: "https://github.com/abelsalm/ausculta/releases/download/feed/feed.json")!
+    /// Rolling "feed" release of the repo; every run replaces its feed.json asset.
+    static let feedURL = URL(string: "https://github.com/\(Repo.name)/releases/download/feed/feed.json")!
 
     private(set) var feed: Feed?
     private(set) var isLoading = false
@@ -14,7 +14,7 @@ final class FeedStore {
     private(set) var usingSample = false
 
     var episodes: [Episode] {
-        (feed?.episodes ?? []).sorted { $0.episode > $1.episode }
+        (feed?.episodes ?? []).sorted { Episode.isNewer($0, $1) }
     }
     var latest: Episode? { episodes.first }
 
@@ -78,7 +78,8 @@ final class FeedStore {
         if usingSample || episode.transcriptUrl == nil, let t = Sample.transcript { return t }
         #endif
         guard let url = episode.transcriptUrl else { throw FeedError.noTranscript }
-        let (data, _) = try await URLSession.shared.data(from: url)
+        let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
+        let (data, _) = try await URLSession.shared.data(for: request)
         return try JSONDecoder.ausculta.decode(Transcript.self, from: data)
     }
 

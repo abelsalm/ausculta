@@ -50,7 +50,7 @@ final class AudioPlayer {
 
     // MARK: playback
 
-    func isCurrent(_ episode: Episode) -> Bool { self.episode?.id == episode.id }
+    func isCurrent(_ episode: Episode) -> Bool { self.episode?.audioId == episode.audioId }
 
     /// Play `episode` (from where it was left), or toggle play/pause if it is already loaded.
     func playOrToggle(_ episode: Episode) {
@@ -217,11 +217,11 @@ enum ListeningProgress {
     private static let finishedKey = "finished"
 
     static func position(of episode: Episode) -> Double {
-        (UserDefaults.standard.dictionary(forKey: positionsKey)?[episode.id] as? Double) ?? 0
+        (UserDefaults.standard.dictionary(forKey: positionsKey)?[episode.audioId] as? Double) ?? 0
     }
 
     static func isFinished(_ episode: Episode) -> Bool {
-        (UserDefaults.standard.stringArray(forKey: finishedKey) ?? []).contains(episode.id)
+        (UserDefaults.standard.stringArray(forKey: finishedKey) ?? []).contains(episode.audioId)
     }
 
     /// 0…1, 1 when finished.
@@ -232,17 +232,17 @@ enum ListeningProgress {
 
     static func save(_ seconds: Double, of episode: Episode, duration: Double) {
         var all = UserDefaults.standard.dictionary(forKey: positionsKey) ?? [:]
-        all[episode.id] = seconds
+        all[episode.audioId] = seconds
         UserDefaults.standard.set(all, forKey: positionsKey)
         if duration > 0, seconds > duration - 20 { markFinished(episode) }
     }
 
     static func markFinished(_ episode: Episode) {
         var done = UserDefaults.standard.stringArray(forKey: finishedKey) ?? []
-        if !done.contains(episode.id) { done.append(episode.id) }
+        if !done.contains(episode.audioId) { done.append(episode.audioId) }
         UserDefaults.standard.set(done, forKey: finishedKey)
         var all = UserDefaults.standard.dictionary(forKey: positionsKey) ?? [:]
-        all[episode.id] = 0.0
+        all[episode.audioId] = 0.0
         UserDefaults.standard.set(all, forKey: positionsKey)
     }
 }

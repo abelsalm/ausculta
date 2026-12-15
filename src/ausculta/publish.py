@@ -1,7 +1,7 @@
 """Publish an episode for the iOS app: per-episode files + the shared feed.json.
 
 The daily GitHub Actions run uploads the MP3 and the files written here to a GitHub Release
-(`episode-<podcast id>-<date>`), and feed.json to the rolling `feed` release, which the app
+(`episode-<podcast id>-<episode id>`), and feed.json to the rolling `feed` release, which the app
 reads. The format is the app's contract: ios/Ausculta/Models/Feed.swift (snake_case keys).
 
     entry.json       this episode as it appears in feed.json (+ audio and transcript URLs)
@@ -11,11 +11,13 @@ reads. The format is the app's contract: ios/Ausculta/Models/Feed.swift (snake_c
 
 from __future__ import annotations
 
+import hashlib
 import json
 from datetime import datetime, timezone
 from pathlib import Path
 
 from .config import PodcastCfg
+from .episodes import parse
 from .tts.markup import plain
 
 
@@ -59,6 +61,8 @@ def episode_entry(ep: Path, cfg: PodcastCfg, base_url: str) -> dict:
         "summary": meta["summary"],
         "duration_s": meta["duration_s"],
         "audio_url": f"{base_url}/episode.mp3",
+        # Changes when the episode is remade, so that the app downloads the new audio.
+        "audio_version": hashlib.sha256((ep / "episode.mp3").read_bytes()).hexdigest()[:12],
         "transcript_url": f"{base_url}/transcript.json",
         "chapters": _read(ep / "chapters.json") if (ep / "chapters.json").exists() else [],
         "papers": meta["papers"],
@@ -72,7 +76,7 @@ def merge_feed(feed: dict | None, entry: dict, podcast: dict, now: datetime | No
     podcasts = [p for p in feed.get("podcasts", []) if p["id"] != podcast["id"]] + [podcast]
     episodes = [e for e in feed.get("episodes", [])
                 if (e.get("podcast"), e["episode"]) != (entry["podcast"], entry["episode"])] + [entry]
-    episodes.sort(key=lambda e: (e["episode"], e.get("podcast") or ""), reverse=True)
+    episodes.sort(key=lambda e: (*parse(e["episode"]), e.get("podcast") or ""), reverse=True)
     now = now or datetime.now(timezone.utc)
     return {"podcasts": sorted(podcasts, key=lambda p: (p.get("order", 100), p["name"])),
             "updated": now.isoformat(timespec="seconds"),

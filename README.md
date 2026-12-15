@@ -48,17 +48,29 @@ installed, and (for the app) a Mac with Xcode.
    | `NTFY_TOPIC` | optional: an [ntfy.sh](https://ntfy.sh) topic your phone subscribes to ("new episode" notifications) |
 
 4. **Make a first episode**: *Actions → daily episode → Run workflow*. It takes about 20 minutes.
-   After that it runs every morning (04:30 UTC) by itself. Each episode is published as a GitHub
-   Release (MP3 + transcript).
+   Each episode is published as a GitHub Release (MP3 + transcript). After that it runs every
+   morning by itself, but GitHub often starts scheduled runs late: see *A reliable morning start*.
 5. **Listen**: in the iPhone app (below), or download the MP3 from the Releases page.
-   - App: in `ios/Ausculta/Services/FeedStore.swift`, set `feedURL` to your fork
-     (`https://github.com/<you>/ausculta/releases/download/feed/feed.json`), open
+   - App: in `ios/Ausculta/Services/Repo.swift`, set `name` to your fork (`<you>/ausculta`), open
      `ios/Ausculta.xcodeproj`, choose your team and a bundle id under *Signing & Capabilities*,
      plug in your iPhone and press ⌘R. You need iOS 26.1+; a paid Apple Developer account keeps
      the app installed for a year (a free one, 7 days).
 
 Your fork is public, so its releases are public too (episodes, picked papers, and the titles of
 the Zotero papers they are linked to). Logs hide paper titles.
+
+### A reliable morning start
+
+GitHub starts scheduled runs late, sometimes by hours, or skips them. The iPhone can start them on
+time; the schedule stays as a backup that does nothing when the day already has an episode.
+
+1. In the app, tap **+** on the Today page and follow the steps to save a GitHub token (a
+   fine-grained one, for this repository only, with *Actions: Read and write*).
+2. In Apple's Shortcuts app: *Automation → + → Time of Day*, e.g. 06:15 daily, *Run Immediately*,
+   then choose the action **Make Today's Episode** (ausculta). The episode is ready about 20
+   minutes later. arXiv publishes at midnight US Eastern (06:00 in Paris), so don't start earlier.
+
+The **+** button also makes another episode whenever you want.
 
 ### Running it on your own computer instead
 
@@ -92,10 +104,14 @@ Zotero is closed); `zotero.enabled: false` turns anchors off.
    the arXiv API over the last few days) and bioRxiv's new preprints of your subject areas.
 2. **filter**: each title + abstract is embedded locally with SPECTER (trained on scientific
    papers) and compared with your profile (key papers + interests), plus keyword/author boosts.
-   The top 30 go on.
+   Papers picked in an earlier episode are left out, and so is the whole top 10 of the day's other
+   episodes (`data/history.json`). The top 30 go on.
 3. **rerank**: Claude Haiku reads those 30 abstracts with your profile, picks the 1–3 best with
    *why it matters to you*, and summarises the day's top 10 (why chosen, or why not).
-4. **fulltext**: the picks' full text (arXiv HTML with LaTeX math, or PDF; bioRxiv PDF).
+4. **fulltext**: the picks' full text (arXiv HTML with LaTeX math, or PDF; bioRxiv PDF), without
+   references, page banners and line numbers. Above 16,000 words the supplement is cut first, then
+   the methods; the results, discussion and data availability are kept. If a paper can't be
+   downloaded after a few tries, its abstract is used. The app shows which one it was.
 5. **anchor**: up to 3 close papers of your Zotero library are proposed per pick; the script
    writer, who reads the full paper, keeps at most one genuine link (*"this connects to the Bryan
    paper in your library…"*).
@@ -110,8 +126,10 @@ Zotero is closed); `zotero.enabled: false` turns anchors off.
    "mm-hm"s from the listening host, hosts panned left/right, a generated background (room tone,
    soft noise, a crackling fire), compression, light reverb, −16 LUFS, stereo MP3 with one
    chapter per paper.
-9. **publish** (in GitHub Actions): a release `episode-<podcast id>-<date>` with the MP3 and the
-   transcript, and `feed.json` (all episodes) on the rolling `feed` release, read by the app.
+9. **publish** (in GitHub Actions): a release `episode-<podcast id>-<episode id>` with the MP3 and
+   the transcript, and `feed.json` (all episodes) and `history.json` (papers already shown) on the
+   rolling `feed` release. The episode id is the day, then `<day>-2`, `<day>-3`… for more episodes
+   the same day.
 
 **Cost.** Filter and speech: local, free. LLM calls use `claude -p` (headless Claude Code) and
 count against your Claude plan's limits, with no per-token bill. Each call is small: short custom
@@ -132,6 +150,9 @@ system prompt, no tools, no saved session, JSON output. `ausculta usage` shows t
 - **Downloads**: a new episode is downloaded to the phone (~12 MB) and plays offline. While it
   downloads, the episode sits under a pink fog with the logo on top, coloured in from left to
   right as the download advances. The 5 latest episodes of each topic are kept.
+- **New episode** (the **+** button): starts a run on GitHub and shows how far it is. If the day
+  already has an episode, the new one uses other papers. The same action exists in Shortcuts, for a
+  morning automation. The GitHub token stays in the iPhone's Keychain.
 - **Several topics**: the feed can hold several podcasts (e.g. your PhD topics daily, economics
   weekly); the app then shows one foldable section per topic, and less important topics can be
   folded by default. The pipeline makes one podcast for now (its `id`, `topic` and `frequency`
@@ -143,7 +164,7 @@ The app looks for a new episode when it starts, when you come back to it, and wh
 down. With no feed yet, debug builds show sample episodes. In Xcode, *Editor → Canvas* (⌥⌘↩)
 shows a live preview of every screen. For screenshots, debug builds accept a launch argument
 that opens a screen on the latest episode: `-screen episodes | player | top10 | transcript |
-downloading` (e.g. `xcrun simctl launch booted com.abelsalmona.ausculta -screen player`).
+downloading | token | generate | generating` (e.g. `xcrun simctl launch booted com.abelsalmona.ausculta -screen player`).
 
 ---
 
@@ -157,11 +178,12 @@ ausculta run --mode api --lookback 4   # force the arXiv API over the last 4 day
 ausculta redo script              # redo the script (and tts + assemble) for today
 ausculta voice "Some text"        # hear both voices, to tune voices/speed
 ausculta publish --base-url URL --feed feed.json   # app files of an episode + add it to feed.json (CI)
+ausculta history                  # how many papers were already shown (left out of new episodes)
 ausculta usage                    # Claude token usage so far
 pytest                            # tests (no network, no LLM calls)
 ```
 
-Every stage writes to `data/episodes/<date>/` and is **skipped if its output exists**: read
+Every stage writes to `data/episodes/<episode>/` and is **skipped if its output exists**: read
 `ranked.json` or `script.md`, delete what you want redone, rerun.
 
 | File | Content |
@@ -177,8 +199,10 @@ Every stage writes to `data/episodes/<date>/` and is **skipped if its output exi
 ### GitHub Actions notes
 
 - Models, pip packages and the state (papers already featured, embedding cache, key papers,
-  Zotero snapshot) are kept between runs with the Actions cache. A run can be started by hand
-  with an episode id and a "stop after stage" choice (e.g. `rerank` for a cheap test).
+  Zotero snapshot) are kept between runs with the Actions cache.
+- A run started by hand makes a new episode for today (Paris time, `TZ` in `daily.yml`). Options:
+  an existing episode id to remake and replace it, "only if missing", and a "stop after stage"
+  choice (e.g. `rerank` for a cheap test).
 - A day with nothing worth an episode ends cleanly ("No episode today").
 - arXiv sometimes throttles GitHub's IPs (429): requests are retried, and if one source stays
   down the episode is made from the other.
@@ -191,8 +215,10 @@ Every stage writes to `data/episodes/<date>/` and is **skipped if its output exi
 
 ```
 ausculta/
-├── .github/workflows/daily.yml   Daily run: install, caches, `ausculta run --quiet`, artifact,
-│                                 publish (GitHub Releases + feed.json), ntfy notification.
+├── .github/
+│   ├── workflows/daily.yml Daily run: choose the episode id (or skip), install, caches,
+│   │                       `ausculta run --quiet`, artifact, publish, ntfy notification.
+│   └── scripts/get-feed.sh Downloads the published feed.json and history.json.
 ├── config/
 │   ├── profile.yaml        Your research profile: interests, categories, key papers, boosts.
 │   └── podcast.yaml        One podcast: id/topic for the app, sources, models, length, hosts
@@ -200,6 +226,8 @@ ausculta/
 ├── src/ausculta/
 │   ├── cli.py              Command line.
 │   ├── pipeline.py         Runs the stages in order, saves every file, skips stages done.
+│   ├── episodes.py         Episode ids (several a day), and what a GitHub run should make.
+│   ├── history.py          data/history.json: papers already shown, left out of new episodes.
 │   ├── config.py           Loads and validates the YAML files.
 │   ├── models.py           Shared data objects: Paper, Pick, Anchor, Script.
 │   ├── store.py            SQLite: papers seen and featured (never repeated), embeddings.
@@ -208,7 +236,7 @@ ausculta/
 │   ├── zotero.py           Library (web API → local API → sqlite copy → snapshot), anchors.
 │   ├── publish.py          The app's files: entry.json, transcript.json, feed.json merge.
 │   ├── sources/            arxiv.py (RSS + API, 1 request / 3 s), biorxiv.py, doi.py (key
-│   │                       papers), fulltext.py (HTML / PDF).
+│   │                       papers), fulltext.py (HTML / PDF, clean-up, sections).
 │   ├── rank/               embed.py (SPECTER filter), rerank.py (Haiku picks + top 10).
 │   ├── script/writer.py    One Sonnet call per paper + intro/outro; refusal fallbacks; anchor.
 │   ├── prompts/            rerank.md, script.md (system prompts).
@@ -220,10 +248,12 @@ ausculta/
 │   ├── Ausculta.xcodeproj  Xcode project (synchronized folder: new files are picked up).
 │   └── Ausculta/
 │       ├── Models/Feed.swift   The feed.json contract.
-│       ├── Services/       FeedStore (feed + cache), Downloads (MP3s on the phone, progress),
-│       │                   AudioPlayer (playback, lock screen, chapters, positions).
+│       ├── Services/       Repo (your GitHub repository), FeedStore (feed + cache), Downloads
+│       │                   (MP3s on the phone, progress), AudioPlayer (playback, lock screen,
+│       │                   chapters, positions), Generator + GitHubActions + TokenStore (start
+│       │                   and follow a run), GenerateEpisodeIntent (Shortcuts action).
 │       ├── Views/          Today, Episodes, Episode, TopicSection, PaperCard, Top10,
-│       │                   Transcript, Player, MiniPlayer, DownloadFog, Theme.
+│       │                   Transcript, Player, MiniPlayer, DownloadFog, Generate, Theme.
 │       ├── Assets.xcassets Icon, artwork and colours (from logau.png).
 │       └── Preview Content/  Sample feed and audio (debug builds and previews only).
 ├── docs/screenshots/       App screenshots used in this README.
@@ -246,8 +276,8 @@ ausculta/
 - **Zotero anchors**: with SPECTER, a random paper's nearest library paper already has cosine
   ≈ 0.79, so similarity alone can't tell a real link from a coincidence. Embeddings only propose
   candidates (≥ 0.80, top 3); the script writer decides.
-- **bioRxiv full text** comes from the PDF (HTML is behind a bot check): captions and page
-  headers can leak into the text.
+- **bioRxiv full text** comes from the PDF (for new preprints the web page and the RSS feeds only
+  have the abstract): figures are not seen, and tables can come out garbled.
 - **Kokoro has no emotion control**: intonation comes from the voice and the punctuation.
   Dialogue models (Dia, Sesame CSM, VibeVoice, Higgs Audio) sound more human but need a GPU.
 - **Background level**: tune `audio.ambience` in `config/podcast.yaml` by ear, or disable it.

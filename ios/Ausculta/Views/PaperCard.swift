@@ -17,6 +17,12 @@ struct PaperCard: View {
                     .background(Color.leaf, in: .circle)
                     .overlay { Circle().strokeBorder(Color.ink, lineWidth: 1.2) }
                 Tag(text: paper.sourceLabel, fill: .blush)
+                switch paper.textRead {
+                case "full": Tag(text: "Full paper", fill: .card)
+                case "shortened": Tag(text: "Shortened", fill: .card)
+                case "abstract": Tag(text: "Abstract only", fill: .card)
+                default: EmptyView()
+                }
                 Spacer()
                 if let chapter = episode.chapter(for: paper) {
                     Button {

@@ -65,7 +65,7 @@ class ScriptCfg(BaseModel):
     words_per_minute: int = 134
     min_minutes: float = 15      # a warning is printed outside [min_minutes, max_minutes]
     max_minutes: float = 20
-    max_words_per_paper_input: int = 12000
+    max_words_per_paper_input: int = 16000
     hosts: list[Host]
 
     @property

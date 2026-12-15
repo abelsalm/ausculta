@@ -59,8 +59,10 @@ class Store:
         )
         self.conn.commit()
 
-    def featured_ids(self) -> set[str]:
-        return {r[0] for r in self.conn.execute("SELECT paper_id FROM featured")}
+    def featured_ids(self, except_episode: str = "") -> set[str]:
+        """Papers of earlier episodes (not of `except_episode`, the one being remade)."""
+        return {r[0] for r in self.conn.execute(
+            "SELECT paper_id FROM featured WHERE episode != ?", (except_episode,))}
 
     def mark_featured(self, paper_ids: list[str], episode: str) -> None:
         self.conn.executemany(

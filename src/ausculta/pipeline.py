@@ -1,6 +1,6 @@
 """Orchestrates the stages and keeps every intermediate result on disk.
 
-data/episodes/<episode>/
+data/episodes/<episode>/   (the day, then <day>-2, <day>-3…; see episodes.py)
     candidates.json   all fetched papers
     filtered.json     top candidates after the embedding filter (with scores)
     ranked.json       LLM picks (+ why) and the LLM score of every candidate
@@ -25,7 +25,9 @@ import shutil
 from datetime import date
 from pathlib import Path
 
+from . import history
 from .config import DATA_DIR, PodcastCfg, Profile
+from .episodes import parse
 from .models import Anchor, Paper, Pick, Script, ScoredPaper, TopEntry
 from .store import Store
 from .tts.markup import display
@@ -139,6 +141,7 @@ def run(profile: Profile, cfg: PodcastCfg, episode: str | None = None,
     """
     detail = (lambda *_a, **_k: None) if quiet else say
     episode = episode or date.today().isoformat()
+    parse(episode)  # must be a day, or a day and a number
     ep = DATA_DIR / "episodes" / episode
     ep.mkdir(parents=True, exist_ok=True)
     store = Store()
@@ -189,9 +192,12 @@ def run(profile: Profile, cfg: PodcastCfg, episode: str | None = None,
         kp = key_papers(profile, cfg.zotero, say)
         say(f"[filter] profile from {len(kp)} key papers + interests; "
             f"scoring {len(papers)} papers with {cfg.filter.embedding_model}")
-        featured = store.featured_ids()
+        shown = history.shown_ids(history.load(), cfg.id, episode)
+        featured = store.featured_ids(except_episode=episode) | shown
         kp_ids = set(key_paper_ids(profile))
         pool = [p for p in papers if p.id not in featured and p.id.lower() not in kp_ids]
+        if skipped := sum(p.id in shown for p in papers):
+            say(f"[filter] left out {skipped} paper(s) already shown in earlier episodes")
         scored = embed.score(pool, profile, kp, cfg.filter, store)[: cfg.filter.keep_top]
         _write_json(ep / "filtered.json", [p.model_dump() for p in scored])
         say(f"[filter] kept top {len(scored)} (best score {scored[0].score:.3f})" if scored
@@ -233,6 +239,11 @@ def run(profile: Profile, cfg: PodcastCfg, episode: str | None = None,
             (tmp / f"{p.safe_id}.method").write_text(method)
             detail(f"[fulltext] {p.label}: {method}, {len(text.split())} words")
         tmp.rename(ft_dir)
+        read = [fulltext.coverage(f.read_text()) for f in sorted(ft_dir.glob("*.method"))]
+        say("[fulltext] " + ", ".join(f"{read.count(c)} {c}" for c in ("full", "shortened", "abstract")
+                                      if c in read))
+        if "abstract" in read:
+            say("[fulltext] WARNING: some full texts could not be downloaded; using the abstract")
     if not stage("anchor"):
         return ep
 
@@ -301,6 +312,9 @@ def run(profile: Profile, cfg: PodcastCfg, episode: str | None = None,
     # 8. Assemble ─────────────────────────────────────────────────────────
     if not (ep / "episode.mp3").exists():
         from .audio import assemble
+        from .sources.fulltext import coverage
+        read = {p.id: coverage(method) for p, _, _, method, _ in material}
+        read |= {s.paper_id: "abstract" for s in script.segments if s.paper_id and s.abstract_only}
         duration = assemble.assemble(script, clips, cfg.tts, cfg.audio, ep / "episode.mp3")
         if not cfg.script.min_minutes <= duration / 60 <= cfg.script.max_minutes:
             say(f"[assemble] WARNING: {duration / 60:.1f} min, outside "
@@ -314,10 +328,14 @@ def run(profile: Profile, cfg: PodcastCfg, episode: str | None = None,
             "papers": [{"id": pk.id, "source": by_id[pk.id].source, "title": pk.title,
                         "why": pk.why, "url": by_id[pk.id].url, "pdf_url": by_id[pk.id].pdf_url,
                         "authors": by_id[pk.id].authors,
+                        "text_read": read[pk.id],   # full | shortened | abstract
                         "zotero_anchor": used_anchor.get(pk.id)}
                        for pk in picks],
         })
         store.mark_featured([pk.id for pk in picks], episode)
+        history.save(history.add(history.load(), history.entry(
+            cfg.id, episode, script.episode_title, [pk.model_dump() for pk in picks],
+            _read_json(ep / "ranked.json")["top"])))
         store.record_episode(episode, script.episode_title, str(ep / "episode.mp3"), duration)
         say(f"[assemble] episode.mp3 ({duration / 60:.1f} min)")
         detail(f"[assemble] {ep / 'episode.mp3'}")

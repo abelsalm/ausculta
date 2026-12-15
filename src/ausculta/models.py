@@ -1,6 +1,6 @@
 """Data objects shared by every pipeline stage.
 
-Each stage reads and writes these as JSON in data/episodes/<date>/, so any
+Each stage reads and writes these as JSON in data/episodes/<episode>/, so any
 stage can be rerun on its own and its output inspected by hand.
 """
 
@@ -89,6 +89,7 @@ class Segment(BaseModel):
     paper_id: str | None = None
     turns: list[Turn]
     anchor_key: str | None = None  # Zotero item the hosts linked this paper to, if any
+    abstract_only: bool = False    # written from the abstract (no full text, or refused)
 
 
 class Script(BaseModel):

@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 
 from ..config import Profile, ScriptCfg
+from ..episodes import parse
 from ..llm import LLMError, RefusalError, call, load_prompt
 from ..models import Anchor, Paper, Pick, Script, Segment, Turn
 
@@ -132,13 +133,23 @@ def segment_prompt(profile: Profile, paper: Paper, pick: Pick, text: str, method
     return "\n".join(lines)
 
 
+def spoken_date(episode: str) -> str:
+    """'2026-12-14-2' → '2026-12-14 (episode 2 of that day: …)'."""
+    try:
+        day, number = parse(episode)
+    except ValueError:
+        return episode
+    return day if number == 1 else (f"{day} (episode {number} of that day, with other papers: "
+                                    "the greeting can mention it in a few words)")
+
+
 def wrap_prompt(profile: Profile, segments: list[Segment], episode_date: str,
                 cfg: ScriptCfg, skipped: list[Pick]) -> str:
     lines = [
         "# Task",
         "Write the intro and the outro of the episode whose paper segments are below.",
         _hosts_line(cfg),
-        f"Episode date: {episode_date}.",
+        f"Episode date: {spoken_date(episode_date)}.",
         f"Intro: greet, name today's papers in one line each (about {INTRO_OUTRO_WORDS * 3 // 5} words).",
         f"Outro: one-sentence takeaway per paper, then sign off (about {INTRO_OUTRO_WORDS * 2 // 5} words).",
         "`episode_title`: a short title for the episode. `summary`: 2–3 sentences of show notes.",
@@ -174,7 +185,8 @@ def _write_segment(profile, paper, pick, text, method, i, n, prev, words, cfg,
     key = res.data.get("anchor_key")
     seg = Segment(title=res.data["title"], paper_id=paper.id,
                   turns=[Turn(**t) for t in res.data["turns"]],
-                  anchor_key=key if key in valid else None)
+                  anchor_key=key if key in valid else None,
+                  abstract_only=not text)
     target = words if text else words // 2
     if _words(seg.turns) < MIN_FRACTION * target:
         raise LLMError(f"segment for {paper.id} too short ({_words(seg.turns)} words)")

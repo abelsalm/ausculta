@@ -34,7 +34,8 @@ final class Downloads {
 
     static func fileURL(for episode: Episode) -> URL {
         let ext = episode.audioUrl?.pathExtension.isEmpty == false ? episode.audioUrl!.pathExtension : "mp3"
-        return folder.appending(path: "\(episode.podcast ?? "default")_\(episode.episode).\(ext)")
+        let version = episode.audioVersion.map { "_\($0)" } ?? ""
+        return folder.appending(path: "\(episode.podcast ?? "default")_\(episode.episode)\(version).\(ext)")
     }
 
     /// The downloaded file, if any (bundled sample audio counts as downloaded).
@@ -45,7 +46,7 @@ final class Downloads {
     }
 
     func state(of episode: Episode) -> State {
-        if let s = states[episode.id], s != .none { return s }
+        if let s = states[episode.audioId], s != .none { return s }
         return Self.localFile(for: episode) != nil ? .done : .none
     }
 
@@ -61,9 +62,9 @@ final class Downloads {
         case .downloading, .done: return
         case .none, .failed: break
         }
-        let task = session.downloadTask(with: url)
+        let task = session.downloadTask(with: URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData))
         tasks[task.taskIdentifier] = episode
-        states[episode.id] = .downloading(0)
+        states[episode.audioId] = .downloading(0)
         task.resume()
     }
 
@@ -84,7 +85,7 @@ final class Downloads {
     #if DEBUG
     /// Screenshots: show an episode as downloading at a fixed progress.
     func simulateDownloading(_ episode: Episode, progress: Double) {
-        states[episode.id] = .downloading(progress)
+        states[episode.audioId] = .downloading(progress)
     }
     #endif
 
@@ -92,7 +93,7 @@ final class Downloads {
 
     fileprivate func progress(task: Int, written: Int64, expected: Int64) {
         guard let episode = tasks[task], expected > 0 else { return }
-        states[episode.id] = .downloading(min(Double(written) / Double(expected), 1))
+        states[episode.audioId] = .downloading(min(Double(written) / Double(expected), 1))
     }
 
     fileprivate func finished(task: URLSessionDownloadTask, location: URL) {
@@ -108,15 +109,15 @@ final class Downloads {
             var values = URLResourceValues()
             values.isExcludedFromBackup = true
             try? dest.setResourceValues(values)
-            states[episode.id] = .done
+            states[episode.audioId] = .done
         } catch {
-            states[episode.id] = .failed
+            states[episode.audioId] = .failed
         }
     }
 
     fileprivate func completed(task: URLSessionTask, error: Error?) {
         guard let episode = tasks.removeValue(forKey: task.taskIdentifier) else { return }
-        if states[episode.id] != .done { states[episode.id] = .failed }
+        if states[episode.audioId] != .done { states[episode.audioId] = .failed }
     }
 
     /// URLSession's delegate, forwarding to Downloads on the main queue.

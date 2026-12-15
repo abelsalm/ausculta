@@ -16,13 +16,18 @@ enum Fmt {
     /// "Sunday 13 December".
     static func longDay(_ episode: Episode) -> String {
         guard let d = episode.date else { return episode.episode }
-        return d.formatted(.dateTime.weekday(.wide).day().month(.wide))
+        return d.formatted(.dateTime.weekday(.wide).day().month(.wide)) + numberSuffix(episode)
     }
 
     /// "13 Dec".
     static func shortDay(_ episode: Episode) -> String {
         guard let d = episode.date else { return episode.episode }
-        return d.formatted(.dateTime.day().month(.abbreviated))
+        return d.formatted(.dateTime.day().month(.abbreviated)) + numberSuffix(episode)
+    }
+
+    /// " · no. 2" for the second episode of a day, nothing for the first.
+    static func numberSuffix(_ episode: Episode) -> String {
+        episode.number > 1 ? " · no. \(episode.number)" : ""
     }
 }
 
@@ -33,9 +38,9 @@ extension Fmt {
         let cal = Calendar.current
         let days = cal.dateComponents([.day], from: cal.startOfDay(for: d), to: cal.startOfDay(for: now)).day ?? 0
         switch days {
-        case 0: return "Today"
-        case 1: return "Yesterday"
-        case 2...6: return "\(days) days ago"
+        case 0: return "Today" + numberSuffix(episode)
+        case 1: return "Yesterday" + numberSuffix(episode)
+        case 2...6: return "\(days) days ago" + numberSuffix(episode)
         default: return shortDay(episode)
         }
     }

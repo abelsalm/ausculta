@@ -10,18 +10,29 @@
 # titles, no Zotero matches). The episode is uploaded as a workflow artifact, and
 # published for the iOS app: a GitHub Release per episode (episode-<podcast id>-<date>:
 # MP3 + transcript) and feed.json on the rolling `feed` release (read by the app).
+#
+# GitHub starts scheduled runs late (sometimes by hours) or not at all. So the iPhone app can start
+# this workflow too (its button, or a Shortcuts automation in the morning), and the schedule is a
+# backup: it only makes an episode when the day has none yet.
 
 name: daily episode
 
 on:
   schedule:
-    - cron: "30 4 * * *"   # 04:30 UTC = 05:30 Paris (06:30 in summer)
+    # UTC. arXiv's new papers appear at midnight US Eastern = 05:00 UTC (04:00 in summer).
+    - cron: "17 5 * * *"
+    - cron: "43 6 * * *"
+    - cron: "23 8 * * *"
   workflow_dispatch:
     inputs:
       episode:
-        description: "Episode id (default: today's date, UTC)"
+        description: "Episode id, to remake that one (default: a new episode for today)"
         required: false
         default: ""
+      only_if_missing:
+        description: "Do nothing if today already has an episode"
+        type: boolean
+        default: false
       until:
         description: "Stop after this stage"
         type: choice
@@ -39,12 +50,45 @@ concurrency:
 permissions:
   contents: write   # create the releases the iOS app reads
 
+env:
+  TZ: Europe/Paris   # decides which day an episode belongs to
+
 jobs:
-  episode:
+  # A few seconds: which episode to make, or nothing to do.
+  plan:
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 10
+    outputs:
+      episode: ${{ steps.plan.outputs.episode }}
+      skip: ${{ steps.plan.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Choose the episode
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASKED: ${{ inputs.episode }}
+          ONLY_IF_MISSING: ${{ github.event_name == 'schedule' || inputs.only_if_missing }}
+        run: |
+          set -o pipefail
+          # A scheduled run that starts hours late, at night, must not make tomorrow's episode early.
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && [ "$(date +%-H)" -lt 5 ]; then
+            echo "Too early: leaving it to the morning run."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          .github/scripts/get-feed.sh
+          args=(--podcast "$(awk '/^id:/ {print $2; exit}' config/podcast.yaml)" --feed feed/feed.json --episode "$ASKED")
+          if [ "$ONLY_IF_MISSING" = true ]; then args+=(--only-if-missing); fi
+          PYTHONPATH=src python3 -m ausculta.episodes "${args[@]}" | tee -a "$GITHUB_OUTPUT"
+
+  episode:
+    needs: plan
+    if: needs.plan.outputs.skip != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
     env:
-      EPISODE: ${{ inputs.episode }}
+      EPISODE: ${{ needs.plan.outputs.episode }}
       UNTIL: ${{ inputs.until || 'assemble' }}
       NOTIFY: ${{ github.event_name == 'schedule' || inputs.notify }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -54,9 +98,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Episode id
-        run: echo "EPISODE=${EPISODE:-$(date -u +%F)}" >> "$GITHUB_ENV"
-
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -65,7 +106,12 @@ jobs:
 
       - name: System packages (espeak-ng, ffmpeg)
         run: |
-          sudo apt-get update -qq
+          # A slow package mirror once took 21 minutes: give up after 3 and try again.
+          for attempt in 1 2 3; do
+            if sudo timeout 180 apt-get update -qq &&
+               sudo timeout 180 apt-get install -y -qq --download-only espeak-ng ffmpeg > /dev/null; then break; fi
+            echo "Attempt $attempt failed."
+          done
           sudo apt-get install -y -qq espeak-ng ffmpeg > /dev/null
 
       - name: Python packages (CPU torch first)
@@ -103,6 +149,15 @@ jobs:
             data/usage.jsonl
           key: state-${{ github.run_id }}
           restore-keys: state-
+
+      - name: Papers already shown (history.json)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          .github/scripts/get-feed.sh
+          mkdir -p data
+          if [ -f feed/history.json ]; then cp feed/history.json data/history.json; fi
+          ausculta history --feed feed/feed.json
 
       - name: Run ausculta
         env:
@@ -146,15 +201,14 @@ jobs:
           podcast=$(python -c "from ausculta.config import load_podcast; print(load_podcast().id)")
           tag="episode-$podcast-$EPISODE"
           base="https://github.com/$GITHUB_REPOSITORY/releases/download/$tag"
-          mkdir -p feed
-          gh release download feed -p feed.json -D feed 2>/dev/null || echo "No feed yet: starting one."
           ausculta publish --episode "$EPISODE" --base-url "$base" --feed feed/feed.json
           title=$(python -c "import json; print(json.load(open('$dir/episode.json'))['title'])")
           gh release view "$tag" > /dev/null 2>&1 || gh release create "$tag" --latest=false \
             --title "$EPISODE · $title" --notes "Episode of $EPISODE ($podcast). Listen in the ausculta iOS app."
           gh release upload "$tag" "$dir/episode.mp3" "$dir/publish/transcript.json" "$dir/publish/entry.json" --clobber
           gh release view feed > /dev/null 2>&1 || gh release create feed --latest=false \
-            --title "Feed (iOS app)" --notes "feed.json, read by the ausculta iOS app. Updated by every daily run."
+            --title "Feed (iOS app)" --notes "feed.json, read by the ausculta iOS app, and history.json (papers already shown). Updated by every run."
+          gh release upload feed data/history.json --clobber
           gh release upload feed feed/feed.json --clobber
           echo "url=https://github.com/$GITHUB_REPOSITORY/releases/tag/$tag" >> "$GITHUB_OUTPUT"
           echo "Published $tag"

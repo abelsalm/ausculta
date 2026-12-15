@@ -67,8 +67,15 @@ for the iOS app has its own). The section below is the Linux workstation that ru
   today: when "several podcasts" is implemented, publish into this same format. App style follows
   `logau.png` (pink paper, leaf green, ink outlines): use the colours of `Views/Theme.swift`.
 - Publishing: `src/ausculta/publish.py` writes feed.json entries; `.github/workflows/daily.yml`
-  uploads to GitHub Releases (`episode-<id>-<date>`, rolling `feed`). Don't change a podcast's
+  uploads to GitHub Releases (`episode-<id>-<episode id>`, rolling `feed`: feed.json + history.json).
+  Episode ids are the day, then `<day>-2`, `-3`… (`episodes.py`; standard library only, the workflow
+  runs it before installing anything). `audio_version` in the feed must change with the audio: the
+  app names its files by it. Don't change a podcast's
   `id` in config/podcast.yaml once published (it is in the tags and the feed).
+- `history.py` (data/history.json): new episodes leave out all past picks and the top 10 of the
+  same day's other episodes.
+- The app starts runs through the workflow's `workflow_dispatch` inputs and job/step names
+  (`Generator.swift`, `GitHubActions.swift`): keep them in sync with `daily.yml`.
 - LLM calls go through `src/ausculta/llm.py` → `claude -p` (headless Claude Code, user's
   subscription). Do not add the Anthropic API/SDK or API keys. Do not use `--bare` (it forces API-key auth).
   Keep calls minimal: custom system prompt, `--tools ""`, `--json-schema`, no session persistence.

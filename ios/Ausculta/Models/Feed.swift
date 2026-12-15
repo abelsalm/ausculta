@@ -26,11 +26,12 @@ struct Podcast: Codable, Hashable, Identifiable {
 /// One episode: `episode.json` of the pipeline + its audio URL, chapters and top 10.
 struct Episode: Codable, Hashable, Identifiable {
     var podcast: String?            // the Podcast id; nil = the single default podcast
-    var episode: String             // "2026-12-13" (unique within a podcast)
+    var episode: String             // "2026-12-13", then "2026-12-13-2"… the same day (unique within a podcast)
     var title: String
     var summary: String
     var durationS: Double
     var audioUrl: URL?
+    var audioVersion: String?       // changes when the episode is remade with new audio
     var transcriptUrl: URL?
     var chapters: [Chapter]?
     var papers: [Paper]
@@ -40,7 +41,19 @@ struct Episode: Codable, Hashable, Identifiable {
     var allChapters: [Chapter] { chapters ?? [] }
     var allTop10: [TopEntry] { top10 ?? [] }
 
-    var date: Date? { Episode.dayFormatter.date(from: episode) }
+    /// Identifies the audio itself: downloads and listening positions are kept under this key,
+    /// so an episode that was remade is downloaded again and starts from the beginning.
+    var audioId: String { audioVersion.map { "\(id)@\($0)" } ?? id }
+
+    var date: Date? { Episode.dayFormatter.date(from: String(episode.prefix(10))) }
+
+    /// 1 for the first episode of the day, 2 for "2026-12-13-2"…
+    var number: Int { Int(episode.dropFirst(11)) ?? 1 }
+
+    /// Newest first: by day, then by number ("-10" after "-9").
+    static func isNewer(_ a: Episode, _ b: Episode) -> Bool {
+        (String(a.episode.prefix(10)), a.number) > (String(b.episode.prefix(10)), b.number)
+    }
 
     static let dayFormatter: DateFormatter = {
         let f = DateFormatter()
@@ -72,6 +85,7 @@ struct Paper: Codable, Hashable, Identifiable {
     var pdfUrl: URL?
     var authors: [String]
     var zoteroAnchor: ZoteroAnchor?
+    var textRead: String?           // what the script writer read: full | shortened | abstract
 
     var sourceLabel: String {
         switch source {

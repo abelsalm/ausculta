@@ -9,6 +9,7 @@ def _episode(tmp_path, day="2026-12-14"):
     ep = tmp_path / day
     ep.mkdir()
     w = lambda name, obj: (ep / name).write_text(json.dumps(obj))
+    (ep / "episode.mp3").write_bytes(b"audio one")
     w("episode.json", {"episode": day, "podcast": "Ausculta Daily", "title": "T", "summary": "S",
                        "duration_s": 1000.0,
                        "papers": [{"id": "2612.00001", "source": "arxiv", "title": "P", "why": "W",
@@ -66,3 +67,20 @@ def test_publish_writes_files(tmp_path):
     assert len(json.loads(feed.read_text())["episodes"]) == 1
     pub.publish(ep, load_podcast(), "https://example.org", feed)  # same episode again: replaced
     assert len(json.loads(feed.read_text())["episodes"]) == 1
+
+
+def test_audio_version_follows_the_audio(tmp_path):
+    ep, cfg = _episode(tmp_path), load_podcast()
+    one = pub.episode_entry(ep, cfg, "https://x")["audio_version"]
+    assert one == pub.episode_entry(ep, cfg, "https://x")["audio_version"]
+    (ep / "episode.mp3").write_bytes(b"audio two")
+    assert one != pub.episode_entry(ep, cfg, "https://x")["audio_version"]
+
+
+def test_merge_feed_orders_several_episodes_a_day():
+    pod = {"id": "phd", "name": "S", "order": 0}
+    feed = None
+    for e in ("2026-12-14", "2026-12-14-10", "2026-12-14-2", "2026-12-13"):
+        feed = pub.merge_feed(feed, {"podcast": "phd", "episode": e, "title": e}, pod)
+    assert [e["episode"] for e in feed["episodes"]] == [
+        "2026-12-14-10", "2026-12-14-2", "2026-12-14", "2026-12-13"]

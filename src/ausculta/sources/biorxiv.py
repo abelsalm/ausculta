@@ -1,8 +1,9 @@
 """bioRxiv source: new preprints of chosen subject areas, via api.biorxiv.org.
 
 bioRxiv posts every day, weekends included. Only first versions (new preprints)
-are kept; revisions of older preprints are dropped. Full text: bioRxiv's HTML
-and XML are behind a bot check, but PDFs download fine (see fulltext.py).
+are kept; revisions of older preprints are dropped. Full text: from the PDF
+(see fulltext.py); on the first days the HTML page only has the abstract, as
+do bioRxiv's RSS feeds.
 """
 
 from __future__ import annotations

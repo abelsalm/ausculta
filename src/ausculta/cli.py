@@ -1,4 +1,4 @@
-"""Command line: `ausculta run | redo | publish | voice | usage`."""
+"""Command line: `ausculta run | redo | publish | history | voice | usage`."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ def _setup_logging(verbose: bool) -> None:
 
 @app.command()
 def run(
-    episode: str = typer.Option(None, help="Episode id (default: today's date, YYYY-MM-DD)."),
+    episode: str = typer.Option(None, help="Episode id: a day, or <day>-2, <day>-3… for more that day (default: today)."),
     until: str = typer.Option("assemble", help=f"Stop after this stage: {', '.join(pipeline.STAGES)}."),
     mode: str = typer.Option(None, help="Override fetch mode: auto | rss | api."),
     lookback: int = typer.Option(None, help="Override API lookback in days."),
@@ -109,6 +109,20 @@ def publish(
         raise typer.BadParameter(f"no finished episode in {ep}")
     entry = pub.publish(ep, load_podcast(), base_url, feed)
     typer.echo(f"Published {entry['podcast']}/{entry['episode']} into {feed}")
+
+
+@app.command(name="history")
+def history_cmd(
+    feed: Path = typer.Option(None, help="Rebuild data/history.json from this feed.json if it is missing."),
+):
+    """Count the papers already shown (data/history.json), which new episodes leave out."""
+    from . import history
+
+    if feed and feed.exists() and not history.default_path().exists():
+        history.save(history.from_feed(json.loads(feed.read_text())))
+    entries = history.load()
+    typer.echo(f"{len(entries)} episode(s), {sum(len(e['picked']) for e in entries)} papers presented, "
+               f"{sum(len(e['top10']) for e in entries)} in top 10s")
 
 
 @app.command()

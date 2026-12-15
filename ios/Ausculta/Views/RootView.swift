@@ -4,7 +4,11 @@ struct RootView: View {
     @Environment(FeedStore.self) private var store
     @Environment(AudioPlayer.self) private var player
     @Environment(Downloads.self) private var downloads
+    @Environment(Generator.self) private var generator
     @State private var showPlayer = false
+    #if DEBUG
+    @State private var debugGenerate = false
+    #endif
     @State private var tab = AppTab.today
     @State private var todayPath = NavigationPath()
 
@@ -28,12 +32,14 @@ struct RootView: View {
                 .presentationBackground(Color.paper)
         }
         #if DEBUG
+        .sheet(isPresented: $debugGenerate) { GenerateView().presentationBackground(Color.paper) }
         .onChange(of: store.latest?.id, initial: true) { openDebugScreen() }
         #endif
     }
 
     #if DEBUG
-    /// Screenshots: launch with `-screen episodes|player|top10|transcript|downloading` to open that screen
+    /// Screenshots: launch with `-screen episodes|player|top10|transcript|downloading|
+    /// token|generate|generating` to open that screen
     /// on the latest episode (debug builds only).
     private func openDebugScreen() {
         guard let screen = UserDefaults.standard.string(forKey: "screen"),
@@ -46,6 +52,11 @@ struct RootView: View {
         case "top10": todayPath.append(EpisodeLink.top10(latest))
         case "transcript": todayPath.append(EpisodeLink.transcript(latest))
         case "downloading": downloads.simulateDownloading(latest, progress: 0.55)
+        case "token", "generate":
+            generator.simulate(.idle, hasToken: screen == "generate")
+            debugGenerate = true
+        case "generating":
+            generator.simulate(.running(step: "Reading papers, writing and recording", since: .now - 8 * 60))
         default: break
         }
     }

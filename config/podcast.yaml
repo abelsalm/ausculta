@@ -58,7 +58,8 @@ script:
   words_per_minute: 134 # measured spoken rate incl. pauses (Dec 2026, speed 0.924)
   min_minutes: 15       # warning if the episode ends up outside this range
   max_minutes: 20
-  max_words_per_paper_input: 9000   # full text (appendices removed) is truncated beyond this
+  # Longer papers (references removed) are shortened: supplement first, then methods.
+  max_words_per_paper_input: 16000
   hosts:
     # Each episode mixes 15–35 % of one `blend_with` voice (random) into the main voice.
     - name: Maya

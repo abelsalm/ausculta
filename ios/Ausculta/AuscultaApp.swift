@@ -5,6 +5,7 @@ struct AuscultaApp: App {
     @State private var store = FeedStore()
     @State private var player = AudioPlayer()
     @State private var downloads = Downloads()
+    @State private var generator = Generator()
     @Environment(\.scenePhase) private var scenePhase
     @State private var lastRefresh = Date.distantPast
 
@@ -14,7 +15,12 @@ struct AuscultaApp: App {
                 .environment(store)
                 .environment(player)
                 .environment(downloads)
+                .environment(generator)
                 .task { await refresh() }
+                // Whatever reloaded the feed (opening the app, pulling down, a finished run):
+                // download the new audio.
+                .onChange(of: store.feed) { downloads.sync(with: store) }
+                .onChange(of: generator.completedRuns) { Task { await refresh() } }
                 .onChange(of: scenePhase) { _, phase in
                     // Coming back to the app: look for a new episode (at most once a minute).
                     if phase == .active, Date.now.timeIntervalSince(lastRefresh) > 60 {
@@ -27,7 +33,8 @@ struct AuscultaApp: App {
     private func refresh() async {
         lastRefresh = .now
         await store.refresh()
-        downloads.sync(with: store)
+        downloads.sync(with: store)     // also retries a download that failed
+        await generator.followActiveRun()
     }
 }
 
@@ -37,5 +44,6 @@ extension View {
         environment(FeedStore(feed: Sample.feed))
             .environment(AudioPlayer())
             .environment(Downloads())
+            .environment(Generator())
     }
 }

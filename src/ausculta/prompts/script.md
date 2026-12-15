@@ -33,6 +33,7 @@ The question and why it matters; the key idea of the method, explained so it can
 # Accuracy
 - Every factual claim about a paper must come from the provided text. Do not invent numbers, datasets, authors or affiliations.
 - When the hosts speculate or give an opinion, they say so clearly ("my guess is…", "I'd want to see…").
+- The text you get has no figures, tables may be garbled, and "[…shortened here…]" marks a part that was left out. So don't present something as missing from the paper because you don't see it: leave it out, or say it needs checking in the paper.
 - If only the abstract is available, keep the segment shorter and say that the details are in the paper.
 
 # Length

@@ -41,7 +41,7 @@
      "id": "sample.0001",
      "source": "arxiv",
      "title": "Positional error stays bounded in a growing, scaling tissue (sample)",
-     "why": "Directly about positional error: it measures how PE evolves with growth, the setting you want to reach after static PI/PE.",
+     "text_read": "full", "why": "Directly about positional error: it measures how PE evolves with growth, the setting you want to reach after static PI/PE.",
      "url": "https://arxiv.org",
      "pdf_url": null,
      "authors": [
@@ -62,7 +62,7 @@
      "id": "sample.0002",
      "source": "biorxiv",
      "title": "A spatial transcriptomics time course of limb regeneration (sample)",
-     "why": "Eight time points, 4–6 replicate sections each, public data: enough replicates to estimate P(g|x) over time, plus a perturbation (amputation).",
+     "text_read": "shortened", "why": "Eight time points, 4–6 replicate sections each, public data: enough replicates to estimate P(g|x) over time, plus a perturbation (amputation).",
      "url": "https://www.biorxiv.org",
      "pdf_url": null,
      "authors": [
@@ -75,7 +75,7 @@
      "id": "sample.0003",
      "source": "arxiv",
      "title": "Mapping single cells to space with unbalanced optimal transport (sample)",
-     "why": "Continues the OT-in-expression-space line after LUNA, with an explicit way to handle cell-type imbalance between the scRNA-seq and the spatial data.",
+     "text_read": "abstract", "why": "Continues the OT-in-expression-space line after LUNA, with an explicit way to handle cell-type imbalance between the scRNA-seq and the spatial data.",
      "url": "https://arxiv.org",
      "pdf_url": null,
      "authors": [

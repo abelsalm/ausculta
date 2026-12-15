@@ -3,10 +3,12 @@ import SwiftUI
 /// The latest episode of each topic. With several topics, each is a foldable section.
 struct TodayView: View {
     @Environment(FeedStore.self) private var store
+    @State private var showGenerate = false
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
+                GenerationStatus()
                 if store.usingSample {
                     Label("Sample episodes: no feed is published yet.", systemImage: "info.circle")
                         .font(.footnote)
@@ -29,6 +31,12 @@ struct TodayView: View {
         }
         .paperBackground()
         .navigationTitle("Today")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("New episode", systemImage: "plus") { showGenerate = true }
+            }
+        }
+        .sheet(isPresented: $showGenerate) { GenerateView().presentationBackground(Color.paper) }
         .refreshable { await store.refresh() }
         .overlay { if store.feed == nil && store.isLoading { ProgressView("Loading the feed…") } }
     }
