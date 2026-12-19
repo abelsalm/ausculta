@@ -19,6 +19,7 @@ dependencies = [
     "numpy",
     "sentence-transformers>=3",
     "kokoro>=0.9",
+    "torch<2.16",   # 2.16 removed torch.jit.script, still used by spaCy's curated-transformers (Kokoro)
     "soundfile",
     "scipy",
 ]

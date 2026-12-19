@@ -116,7 +116,9 @@ jobs:
 
       - name: Python packages (CPU torch first)
         run: |
-          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          # torch 2.16 removed torch.jit.script, which spaCy's curated-transformers (loaded by
+          # Kokoro's phonemizer) still uses: every run failed at the voice stage from 16 Dec 2026.
+          pip install -q "torch<2.16" --index-url https://download.pytorch.org/whl/cpu
           pip install -q -e .
 
       - name: Claude Code
@@ -138,6 +140,12 @@ jobs:
         with:
           path: ~/.cache/huggingface
           key: hf-models-v1
+
+      - name: Check the voices load
+        # Before any Claude call: a broken install should fail here in a minute, not after the script.
+        run: |
+          python -c "from kokoro import KPipeline; [KPipeline(lang_code=l, repo_id='hexgrad/Kokoro-82M') for l in 'ab']"
+          echo "Kokoro OK"
 
       - name: Restore state (featured papers, embedding cache, key papers, Zotero snapshot)
         uses: actions/cache/restore@v4
