@@ -48,6 +48,12 @@ weekly `project mappping.canvas` in `Abel/TODO (currently)/`).
   papers" list of the Obsidian note `Imagine/current important/Bibliography/Bibliography.md`
   (14 papers, Dec 2026: methods and theory, not only data). When the user updates that note,
   update the YAML (and delete their entries from `data/key_papers.json` only if a DOI changed).
+- **Language:** the episodes and the top 10 texts are in French (Dec 2026); the app's interface,
+  the code and the docs are in English.
+- **What the user asked for (Dec 2026):** always 3 papers in 20 minutes, time by relevance; a real
+  podcast conversation, no forced story; sober intonation; the top 10 matters almost as much as
+  the audio; ready in the morning.
+- **Topics:** `config/profile.yaml` → `topics`; papers are scored on each one separately.
 - **Script level:** do not assume strong maths. The hosts should define every quantity in words
   when it first appears (what it measures, intuition) and give the biological context; going
   into the method's details is welcome, as long as each step is explained.
@@ -55,10 +61,11 @@ weekly `project mappping.canvas` in `Abel/TODO (currently)/`).
 ## Environment
 Machine-specific notes go in `CLAUDE.local.md` (gitignored, one per computer; the Mac used
 for the iOS app has its own). The section below is the Linux workstation that runs the pipeline.
-- Conda env `ausculta` (Python 3.12; Kokoro deps don't support 3.13). Use
+- Conda env `ausculta` (Python 3.12). Use
   `/home/asalmona/miniconda3/envs/ausculta/bin/python` / `.../bin/ausculta` / `.../bin/pytest`.
 - CPU only (no NVIDIA GPU). torch is the CPU wheel.
-- `ffmpeg` and `espeak-ng` are installed system-wide.
+- `ffmpeg` is installed system-wide. Hugging Face downloads were very slow here (Dec 2026): test the
+  voices with the *voice test* workflow, not locally.
 
 ## Rules
 - iOS app in `ios/` (SwiftUI, iOS 26.1+). Its data contract is `ios/Ausculta/Models/Feed.swift`
@@ -74,6 +81,8 @@ for the iOS app has its own). The section below is the Linux workstation that ru
   `id` in config/podcast.yaml once published (it is in the tags and the feed).
 - `history.py` (data/history.json): new episodes leave out all past picks and the top 10 of the
   same day's other episodes.
+- Ratings: the app sends all its ratings to `ratings.yml` (`ratings.py`, standard library only).
+  Never let workflow inputs reach a shell command directly: pass them through `env`.
 - The app starts runs through the workflow's `workflow_dispatch` inputs and job/step names
   (`Generator.swift`, `GitHubActions.swift`): keep them in sync with `daily.yml`.
 - LLM calls go through `src/ausculta/llm.py` → `claude -p` (headless Claude Code, user's
@@ -82,8 +91,8 @@ for the iOS app has its own). The section below is the Linux workstation that ru
 - Minimise Claude usage while developing: rerun only the stage you need (`ausculta redo <stage>`,
   or delete one file in `data/episodes/<date>/`). Never rerun `script` just to test TTS/assembly.
 - Prompts live in `src/ausculta/prompts/*.md`; schemas next to the code that uses them.
-- Script turns may carry speech markup (`*word*`, `{word|/phonemes/}`, see `tts/markup.py`):
-  use `turn.plain` for word counts and prompts, `markup.display()` for script.md.
+- Script turns are plain text, written as it is said; `tone` is a light direction for the voice.
+- Big changes are tried on a branch with a trial episode (`.github/trial`) before going to main.
 - Audio changes (pauses, ambience, ffmpeg chain) can be tested for free by reassembling
   existing clips; never regenerate the script or the clips for that.
 - arXiv API: at most 1 request / 3 s (enforced in `sources/arxiv.py`).
