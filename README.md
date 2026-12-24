@@ -206,6 +206,9 @@ Every stage writes to `data/episodes/<episode>/` and is **skipped if its output 
 - A day with nothing worth an episode ends cleanly ("No episode today").
 - arXiv sometimes throttles GitHub's IPs (429): requests are retried, and if one source stays
   down the episode is made from the other.
+- *Actions → tts smoke test → Run workflow* tries French voices with Qwen3-TTS (0.6B and 1.7B) on the
+  free runner: ~30 s of dialogue per model, speed and memory on the run's summary page, audio in its
+  artifacts. It is separate from the podcast and publishes nothing.
 - GitHub disables scheduled workflows after 60 days without commits on a public repo: push
   something from time to time.
 
@@ -218,7 +221,9 @@ ausculta/
 ├── .github/
 │   ├── workflows/daily.yml Daily run: choose the episode id (or skip), install, caches,
 │   │                       `ausculta run --quiet`, artifact, publish, ntfy notification.
-│   └── scripts/get-feed.sh Downloads the published feed.json and history.json.
+│   ├── workflows/tts-smoke.yml  Manual test of Qwen3-TTS (French) on the free runner.
+│   └── scripts/            get-feed.sh (downloads the published feed.json and history.json),
+│                           tts_smoke.py (the voice test).
 ├── config/
 │   ├── profile.yaml        Your research profile: interests, categories, key papers, boosts.
 │   └── podcast.yaml        One podcast: id/topic for the app, sources, models, length, hosts
