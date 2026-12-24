@@ -129,7 +129,7 @@ Zotero is closed); `zotero.enabled: false` turns anchors off.
 7. **tts**: Qwen3-TTS 1.7B voices each turn, with an optional light tone direction. The hosts'
    voices are described in words (`method: design`) or copied from one sample each (`clone`). It
    is slow on CPU, so 12 machines share the turns. A clip of absurd length, or whose pitch is not
-   the host's, is made again.
+   the host's, is made again. Long turns are voiced a few sentences at a time, because the voice drifts in one go.
 8. **assemble**: pauses that depend on context, hosts panned left/right, a generated background
    (room tone, soft noise, a crackling fire), compression, light reverb, −16 LUFS, stereo MP3 with
    one chapter per paper.

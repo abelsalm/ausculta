@@ -157,3 +157,22 @@ def test_say_rejects_a_voice_that_is_not_the_hosts():
     v.cfg, v.hosts, takes = cfg.tts, {h.name: h for h in cfg.script.hosts}, iter([110, 112, 215])
     v._once = lambda *a: (_hum(next(takes), 10), 24000)
     assert abs(qwen.median_pitch(v.say("Maya", "x" * 150)[0], 24000) - 215) < 10
+
+
+def test_long_turns_are_cut_between_sentences():
+    text = " ".join(f"Voici la phrase numéro {i}, qui dit une chose assez simple à suivre." for i in range(10))
+    cut = qwen.pieces(text)
+    assert " ".join(cut) == text and len(cut) == 3 and max(map(len, cut)) < 330
+    assert qwen.pieces("Oui. Non.") == ["Oui. Non."]
+
+
+def test_each_piece_is_checked():
+    from ausculta.config import load_podcast
+    cfg = load_podcast()
+    v = object.__new__(qwen.Voicer)
+    v.cfg, v.hosts, takes = cfg.tts, {h.name: h for h in cfg.script.hosts}, iter([200, 110, 205])
+    v._once = lambda host, text, *a: (_hum(next(takes), len(text) / qwen.CHARS_PER_S), 24000)
+    text = "Une phrase qui dure un peu, pour voir ce que cela donne au bout du compte. " * 5
+    audio, sr = v.say("Maya", text.strip())
+    half = len(audio) // 2
+    assert all(190 < qwen.median_pitch(x, sr) < 215 for x in (audio[:half], audio[half:]))

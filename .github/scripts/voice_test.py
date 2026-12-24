@@ -1,10 +1,8 @@
-"""Compare the two ways of keeping the hosts' voices (see src/ausculta/tts/qwen.py), with the
-podcast's own settings, on a scene long enough to hear whether a voice drifts.
+"""Compare descriptions of Maya's voice, on a scene with one long turn (where a voice drifts).
 
-    python voice_test.py out   → A-design.mp3, B-clone.mp3, sample-<host>.wav, report.md
+    python voice_test.py out 1   → Maya-1.mp3, Maya-1.txt (pitch of each turn)
 """
 
-import gc
 import sys
 import time
 from pathlib import Path
@@ -17,59 +15,47 @@ from ausculta.config import load_podcast
 from ausculta.models import Script, Segment, Turn
 from ausculta.tts import qwen
 
-SCENE = [
-    ("Maya", "Imagine une cellule, perdue au milieu d'un embryon. Comment est-ce qu'elle sait où elle se trouve ?", ""),
-    ("Leo", "Ah, bonne question. Elle n'a pas de carte. Mais elle peut lire ses gènes, un peu comme on lit une adresse.", ""),
-    ("Maya", "Attends… une adresse ? Vraiment ?", "surprise"),
-    ("Leo", "Oui, mais une adresse un peu floue. Et ce flou, on sait le mesurer : c'est l'erreur de position. "
-            "Plus elle est petite, plus la cellule sait précisément où elle est.", ""),
-    ("Maya", "D'accord. Donc les gènes donnent l'adresse, et l'erreur de position dit à quel point on peut s'y fier.", ""),
-    ("Leo", "Voilà. Et chez la mouche, c'est assez fou : avec quatre gènes seulement, une cellule se repère "
-            "à un pour cent près de la longueur de l'embryon.", "admiratif"),
-    ("Maya", "Un pour cent… c'est à peu près la largeur d'une cellule, non ?", ""),
-    ("Leo", "Exactement. Par contre, là, on compare des dizaines d'embryons bien alignés. Dans un tissu "
-            "complexe, avec une seule coupe, on n'a plus ce luxe.", ""),
-]
-SAMPLE = {
-    "Maya": "Bonjour à tous, et bienvenue. Aujourd'hui, on va prendre notre temps, parce que le sujet est "
-            "passionnant. On parle de cellules, de gènes, et de la façon dont un tissu se construit.",
-    "Leo": "Alors, commençons par le début. Quand on regarde un embryon au microscope, on voit surtout des "
-           "cellules qui bougent. La vraie question, c'est de savoir ce qui les guide.",
+VOICES = {
+    "1": None,      # as in config/podcast.yaml
+    "2": "Voix de femme française native, environ quarante ans, timbre médium légèrement voilé, "
+         "calme et assurée, accent parisien neutre.",
 }
+SCENE = [
+    ("Maya", "Bonjour, c'est Maya. Aujourd'hui, on se demande comment une cellule sait où elle se trouve.", ""),
+    ("Prométhée", "Et moi c'est Prométhée. Bonjour. Elle n'a pas de carte, mais elle peut lire ses gènes, un peu "
+                  "comme on lit une adresse.", ""),
+    ("Maya", "Attends… une adresse ? Vraiment ?", "surprise"),
+    ("Prométhée", "Oui, mais une adresse un peu floue. Et ce flou, on sait le mesurer : c'est l'erreur de position.", ""),
+    ("Maya", "D'accord. Alors imagine une gare, photographiée le matin, à midi et le soir. Ce ne sont jamais les "
+             "mêmes voyageurs. Tu veux pourtant deviner les trajets. Il te faut une règle pour relier les photos. "
+             "La plus simple, c'est de choisir les trajets les plus économes. Pour des cellules, c'est pareil : on "
+             "les détruit pour lire leurs gènes, donc on ne revoit jamais la même. On relie alors des populations, "
+             "pas des individus. Et il faut garder en tête que c'est une hypothèse, pas une loi de la biologie.", ""),
+    ("Prométhée", "Voilà. Une hypothèse utile, mais une hypothèse.", ""),
+]
 
 
-def main(out: Path) -> None:
+def main(out: Path, which: str) -> None:
     out.mkdir(parents=True, exist_ok=True)
     cfg = load_podcast()
+    if VOICES[which]:
+        cfg.script.hosts[0].voice = VOICES[which]
     script = Script(episode_title="Test", summary="", segments=[
         Segment(title="Scène", turns=[Turn(speaker=s, text=t, tone=tone) for s, t, tone in SCENE])])
-    words = script.word_count()
-    report = ["| Method | Speech | Time to voice | Slower than real time | Words per minute |", "|---|---|---|---|---|"]
-    for label, method in (("A", "design"), ("B", "clone")):
-        cfg.tts.method = method
-        voicer = qwen.Voicer(cfg.tts, cfg.script.hosts)
-        clips, took, speech = out / f"clips-{method}", 0.0, 0.0
-        clips.mkdir(exist_ok=True)
-        for line in qwen.lines(script):
-            t0 = time.monotonic()
-            audio, sr = voicer.say(line.turn.speaker, line.turn.text, line.turn.tone)
-            took, speech = took + time.monotonic() - t0, speech + len(audio) / sr
-            sf.write(clips / line.name, audio, sr)
-            print(f"{method} {line.name}: {len(audio) / sr:.1f} s", flush=True)
-        wave, _ = build_waveform(qwen.clip_paths(script, clips), cfg.tts, script, cfg.audio)
-        sf.write(out / f"{label}-{method}.mp3", np.clip(wave, -1, 1), cfg.tts.sample_rate)
-        report.append(f"| {label} {method} | {speech:.0f} s | {took / 60:.1f} min | {took / speech:.1f}× | "
-                      f"{words / (len(wave) / cfg.tts.sample_rate) * 60:.0f} |")
-        (out / "report.md").write_text("\n".join(report) + "\n")
-        if method == "design":     # the samples that B copies
-            for h in cfg.script.hosts:
-                audio, sr = voicer.say(h.name, SAMPLE[h.name])
-                sf.write(out / f"sample-{h.name}.wav", audio, sr)
-                h.sample, h.sample_text = str((out / f"sample-{h.name}.wav").resolve()), SAMPLE[h.name]
-        del voicer
-        gc.collect()
-    print("\n".join(report))
+    voicer, clips, t0 = qwen.Voicer(cfg.tts, cfg.script.hosts), out / "clips", time.monotonic()
+    clips.mkdir(exist_ok=True)
+    report, speech = [cfg.script.hosts[0].voice], 0.0
+    for line in qwen.lines(script):
+        audio, sr = voicer.say(line.turn.speaker, line.turn.text, line.turn.tone)
+        sf.write(clips / line.name, audio, sr)
+        speech += len(audio) / sr
+        report.append(f"{line.turn.speaker}: {len(audio) / sr:.1f} s, {qwen.median_pitch(audio, sr) or 0:.0f} Hz")
+        print(report[-1], flush=True)
+    report.append(f"{speech:.0f} s of speech in {(time.monotonic() - t0) / 60:.1f} min")
+    wave, _ = build_waveform(qwen.clip_paths(script, clips), cfg.tts, script, cfg.audio)
+    sf.write(out / f"Maya-{which}.mp3", np.clip(wave, -1, 1), cfg.tts.sample_rate)
+    (out / f"Maya-{which}.txt").write_text("\n".join(report) + "\n")
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]))
+    main(Path(sys.argv[1]), sys.argv[2])

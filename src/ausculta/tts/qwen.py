@@ -13,6 +13,7 @@ each part its turns, and every part writes its clips under the same names.
 
 from __future__ import annotations
 
+import math
 import re
 import time
 import zlib
@@ -29,6 +30,8 @@ from ..models import Script, Turn
 LEXICON_PATH = Path(__file__).parent / "lexicon.yaml"
 TOKENS_PER_S = 12.5       # audio tokens per second of speech
 CHARS_PER_S = 15          # usual pace of spoken French, to spot a clip that went wrong
+LONGEST_PIECE = 260      # characters voiced in one go, about 17 s
+PIECE_GAP_S = 0.25       # silence between two pieces of a turn
 SPEECH_RMS = 0.08         # every clip is brought to this level (turns come out uneven)
 
 
@@ -102,6 +105,19 @@ def tidy(audio: np.ndarray, sr: int) -> np.ndarray:
     return out * (0.98 / peak) if peak > 0.98 else out
 
 
+def pieces(text: str, longest: int = LONGEST_PIECE) -> list[str]:
+    """A long turn cut between sentences into pieces of similar length: in one go, the voice
+    drifts after some twenty seconds, up to becoming someone else's."""
+    sentences = re.split(r"(?<=[.!?…])\s+(?=[A-ZÀ-ÝŒ«])", text)
+    size = len(text) / max(1, math.ceil(len(text) / longest))
+    out: dict[int, list[str]] = {}
+    at = 0
+    for s in sentences:          # each sentence goes to the piece its middle falls in
+        out.setdefault(int((at + len(s) / 2) / size), []).append(s)
+        at += len(s) + 1
+    return [" ".join(p) for p in out.values()]
+
+
 def median_pitch(audio: np.ndarray, sr: int) -> float | None:
     """Median pitch of the voice in Hz (autocorrelation); None when there is too little voice."""
     size, hop = int(0.085 * sr), int(0.04 * sr)
@@ -165,16 +181,26 @@ class Voicer:
         return tidy(wavs[0], sr), sr
 
     def say(self, host: str, text: str, tone: str = "") -> tuple[np.ndarray, int]:
-        """The turn's audio; tried again (another random draw) when its length makes no sense or
-        when it is not the host's voice."""
-        best, pitch = None, self.hosts[host].pitch
-        for attempt in range(4):
+        """The turn's audio, voiced piece by piece."""
+        clips = [self._piece(host, p, tone) for p in pieces(text)]
+        sr = clips[0][1]
+        gap = np.zeros(int(PIECE_GAP_S * sr), np.float32)
+        return np.concatenate([x for audio, _ in clips for x in (gap, audio)][1:]), sr
+
+    def _piece(self, host: str, text: str, tone: str) -> tuple[np.ndarray, int]:
+        """Tried again (another random draw) when its length makes no sense or when it is not
+        the host's voice; if no try is right, the closest one is kept."""
+        best, pitch, seed = None, self.hosts[host].pitch, self.hosts[host].seed
+        if seed is None:
+            seed = zlib.crc32(host.encode()) % 10_000
+        for attempt in range(6):
             # The same seed for all turns of a host keeps the voice closer from turn to turn.
-            audio, sr = self._once(host, text, tone, zlib.crc32(host.encode()) % 10_000 + attempt)
+            audio, sr = self._once(host, text, tone, seed + attempt)
             hz = median_pitch(audio, sr) if pitch else None
             someone_else = hz is not None and not pitch[0] <= hz <= pitch[1]
             odd = not plausible(len(audio) / sr, text)
-            rank = (someone_else + odd, abs(len(audio) / sr - expected_s(text)))
+            off = max(pitch[0] - hz, hz - pitch[1]) if someone_else else 0.0
+            rank = (someone_else + odd, off, abs(len(audio) / sr - expected_s(text)))
             if best is None or rank < best[0]:
                 best = (rank, audio, sr)
             if not (someone_else or odd):

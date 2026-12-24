@@ -1,5 +1,5 @@
-# Hear the hosts' voices without making an episode: a short scene with both voice methods
-# (config/podcast.yaml → tts.method). No Claude call. Results on the `voice-test` release.
+# Hear the hosts' voices without making an episode: a short scene with each description of Maya's
+# voice listed in voice_test.py. No Claude call. Results on the `voice-test` release.
 # Started by hand, or by a push that changes the test on a working branch.
 
 name: voice test
@@ -16,7 +16,11 @@ permissions:
 jobs:
   voices:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        voice: [1, 2]
     env:
       HF_HUB_DISABLE_PROGRESS_BARS: "1"
       PYTHONUNBUFFERED: "1"
@@ -31,12 +35,12 @@ jobs:
           pip install -q -e ".[voice]"
       - name: Voice the scene
         run: |
-          python .github/scripts/voice_test.py out
-          cat out/report.md >> "$GITHUB_STEP_SUMMARY"
+          python .github/scripts/voice_test.py out ${{ matrix.voice }}
+          cat out/*.txt >> "$GITHUB_STEP_SUMMARY"
       - name: Put the results on the voice-test release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view voice-test > /dev/null 2>&1 || gh release create voice-test --prerelease --latest=false \
-            --title "Voice test" --notes "A: voices described in words. B: voices copied from one sample per host."
-          gh release upload voice-test out/*.mp3 out/*.wav out/report.md --clobber
+            --title "Voice test" --notes "Short scenes to choose the voices."
+          gh release upload voice-test out/*.mp3 out/*.txt --clobber

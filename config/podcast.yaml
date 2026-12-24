@@ -73,17 +73,18 @@ script:
     # `voice` describes the voice to Qwen3-TTS, in French. `role`: who the host is, for the script.
     - name: Maya
       voice: >-
-        Voix de femme française native, environ trente ans, timbre chaud et clair, accent
-        parisien neutre.
-      pitch: [160, 300]   # Hz; a turn outside is made again
+        Voix de femme française native, environ quarante-cinq ans, voix mûre et posée, timbre
+        grave et chaleureux, accent parisien neutre.
+      pitch: [150, 240]   # Hz; a passage outside is made again
       role: >-
         venue des maths appliquées et du machine learning. Précise, curieuse, elle aime les
         modèles simples et les bonnes comparaisons, et se méfie des gros modèles opaques.
-    - name: Leo
+    - name: Prométhée
       voice: >-
         Voix d'homme français natif, environ quarante ans, timbre grave et doux, accent
         parisien neutre.
-      pitch: [70, 155]
+      pitch: [70, 145]
+      seed: 1117          # the voice he had under his first name, Leo
       role: >-
         biologiste du développement. Il pense d'abord à l'embryon et à l'expérience, demande ce
         qui a vraiment été mesuré, et ne se laisse pas impressionner par un joli score.
