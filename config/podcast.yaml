@@ -61,24 +61,29 @@ script:
   # Longer papers (references removed) are shortened: supplement first, then methods.
   max_words_per_paper_input: 16000
   hosts:
-    # Each episode mixes 15–35 % of one `blend_with` voice (random) into the main voice.
+    # `voice` describes the voice to Qwen3-TTS, in French. `role`: who the host is, for the script.
     - name: Maya
-      voice: af_heart
-      blend_with: [af_bella, af_aoede, af_kore]
-    # Leo: British George (Dec 2026; am_michael sounded flat). British voices need lang_code b
-    # and British blend partners; a smaller blend keeps George recognisable.
+      voice: >-
+        Voix de femme française native, environ trente ans, timbre chaud et clair, accent
+        parisien neutre.
+      role: >-
+        venue des maths appliquées et du machine learning. Précise, curieuse, elle aime les
+        modèles simples et les bonnes comparaisons, et se méfie des gros modèles opaques.
     - name: Leo
-      voice: bm_george
-      lang_code: b
-      blend_with: [bm_fable, bm_daniel]
-      blend_share: [0.1, 0.2]
+      voice: >-
+        Voix d'homme français natif, environ quarante ans, timbre grave et doux, accent
+        parisien neutre.
+      role: >-
+        biologiste du développement. Il pense d'abord à l'embryon et à l'expérience, demande ce
+        qui a vraiment été mesuré, et ne se laisse pas impressionner par un joli score.
 
 tts:
-  lang_code: a          # Kokoro: a = American English, b = British English (a host can override)
-  speed: 0.924          # < 1.0 = slower speech (0.88 + 5 %)
-  blend_jitter: 0.04    # ± variation of the voice blend from turn to turn
-  pace_factors: {slow: 0.95, normal: 1.0, lively: 1.05}  # per-turn pace chosen by the writer
-  speed_jitter: 0.02          # ± random speed change per turn
+  # design = voices described in words, with tone directions; clone = one fixed sample per host.
+  method: design
+  language: French
+  style: >-
+    Ton naturel et posé de conversation dans un podcast, intonation sobre, sans surjouer.
+  tone_template: "Ici, légèrement {tone}, tout en retenue."
   # Pauses (seconds) depend on context, each with a small random jitter:
   pause_between_turns: 0.42   # normal hand-over
   pause_after_question: 0.28
@@ -88,22 +93,6 @@ tts:
   pause_jitter: 0.07
   reaction_overlap: 0.12      # a short reaction starts slightly before the other host ends
   reaction_max_words: 3
-  # Backchannels ("mm-hm", "yeah"…) from the listening host inside long turns.
-  # Text → relative frequency; [word](/phonemes/) fixes the pronunciation.
-  backchannels:
-    "[Mm-hm](/ˌəmhˈəm/).": 3
-    "Yeah.": 3
-    "Right.": 2
-    "[Hmm](/hˈʌm/).": 1.5
-    "Uh-huh.": 1.5
-    "Okay.": 1
-    "Exactly.": 0.7
-    "Yes!": 0.5
-    "Oh, wow.": 0.4
-  backchannel_prob: 0.5          # chance per long turn
-  backchannel_min_turn_s: 8      # only turns longer than this
-  backchannel_min_spacing_s: 15  # at least this many seconds between two backchannels
-  backchannel_gain_db: -3        # a bit quieter than the main speaker
   sample_rate: 24000
 
 audio:

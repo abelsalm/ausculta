@@ -18,13 +18,13 @@ dependencies = [
     "typer>=0.12",
     "numpy",
     "sentence-transformers>=3",
-    "kokoro>=0.9",
-    "torch<2.16",   # 2.16 removed torch.jit.script, still used by spaCy's curated-transformers (Kokoro)
+    "torch<2.16",   # the version Qwen3-TTS was tested with on GitHub's runner
     "soundfile",
     "scipy",
 ]
 
 [project.optional-dependencies]
+voice = ["qwen-tts==0.1.1", "torchaudio"]   # only for the tts stage
 dev = ["pytest>=8"]
 
 [project.scripts]

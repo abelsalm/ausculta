@@ -1,21 +1,6 @@
-# Pronunciation fixes applied to the script before speech synthesis.
-# Whole-word, case-sensitive replacements. Two forms are possible:
-#   - a respelling:            AlphaFold: "Alpha Fold"
-#   - explicit phonemes (Kokoro/misaki syntax): Kokoro: "[Kokoro](/kˈOkəɹO/)"
-# Add entries when you hear a word mispronounced.
+# Respellings applied to the script just before speech synthesis (the transcript keeps the
+# original). Whole-word, case-sensitive. Add an entry when you hear a word mispronounced.
 
-AlphaFold: "Alpha Fold"
-RoseTTAFold: "Rosetta Fold"
-ESMFold: "E S M Fold"
-scRNA-seq: "single-cell R N A seek"
-RNA-seq: "R N A seek"
-ATAC-seq: "attack seek"
-kDa: "kilodaltons"
-Å: "angstroms"
-GNN: "G N N"
-GNNs: "G N Ns"
-LLM: "L L M"
-LLMs: "L L Ms"
-SE(3): "S E three"
-E(3): "E three"
+scRNA-seq: "single-cell RNA-seq"
 arXiv: "archive"
+bioRxiv: "bio-archive"

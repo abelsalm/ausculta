@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Literal
 
 import yaml
 from pydantic import BaseModel, Field
@@ -44,15 +45,11 @@ class RerankCfg(BaseModel):
 
 class Host(BaseModel):
     name: str
-    voice: str
-    # Each episode mixes a little of one of these voices into the main one (random choice
-    # and share within blend_share), so the host sounds slightly different every day.
-    blend_with: list[str] = Field(default_factory=list)
-    blend_share: tuple[float, float] = (0.15, 0.35)
-    # Kokoro language of this host (a = American, b = British English); default tts.lang_code.
-    # A British voice (bf_*/bm_*) needs "b" to get British pronunciations; blend it only with
-    # voices of the same language.
-    lang_code: str | None = None
+    role: str = ""                  # who this host is, for the script writer
+    voice: str                      # the voice, described in French (tts.method: design)
+    # tts.method: clone — a clean recording of the voice (path in the repo) and its exact words.
+    sample: str | None = None
+    sample_text: str | None = None
 
 
 class ScriptCfg(BaseModel):
@@ -74,28 +71,20 @@ class ScriptCfg(BaseModel):
 
 
 class TtsCfg(BaseModel):
-    lang_code: str = "a"
-    speed: float = 0.924
-    blend_jitter: float = 0.04          # ± change of the blend share from turn to turn
-    pace_factors: dict[str, float] = {"slow": 0.95, "normal": 1.0, "lively": 1.05}
-    speed_jitter: float = 0.02          # ± random speed change per turn (fraction)
+    method: Literal["design", "clone"] = "design"    # see tts/qwen.py
+    design_model: str = "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign"
+    clone_model: str = "Qwen/Qwen3-TTS-12Hz-1.7B-Base"
+    language: str = "French"
+    style: str = ""                 # added to every voice description
+    tone_template: str = "{tone}"   # how a turn's tone direction is phrased
     pause_between_turns: float = 0.42
     pause_after_question: float = 0.28
-    pause_after_reaction: float = 0.2   # after a short reaction ("Mm-hm.")
+    pause_after_reaction: float = 0.2   # after a short reaction ("D'accord.")
     pause_same_speaker: float = 0.35
     pause_between_sections: float = 1.2
     pause_jitter: float = 0.07          # ± random seconds on every pause
     reaction_overlap: float = 0.12      # a short reaction starts this early (seconds)
     reaction_max_words: int = 3
-    # Backchannels: short "mm-hm"/"yeah" from the listening host, slipped into a natural
-    # pause inside the other host's long turns (played quieter, on the listener's side).
-    backchannels: dict[str, float] = {
-        "[Mm-hm](/ˌəmhˈəm/).": 3.0, "Yeah.": 3.0, "Right.": 2.0, "[Hmm](/hˈʌm/).": 1.5,
-        "Uh-huh.": 1.5, "Okay.": 1.0, "Exactly.": 0.7, "Yes!": 0.5, "Oh, wow.": 0.4}
-    backchannel_prob: float = 0.5       # chance per long turn
-    backchannel_min_turn_s: float = 8.0
-    backchannel_min_spacing_s: float = 15.0
-    backchannel_gain_db: float = -3.0
     sample_rate: int = 24000
 
 
