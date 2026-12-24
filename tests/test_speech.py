@@ -121,7 +121,7 @@ def test_say_retries_a_clip_of_absurd_length():
     from ausculta.config import load_podcast
     cfg = load_podcast()
     v = object.__new__(qwen.Voicer)
-    v.cfg, lengths, seeds = cfg.tts, iter([40.0, 10.0]), []
+    v.cfg, v.hosts, lengths, seeds = cfg.tts, {h.name: h for h in cfg.script.hosts}, iter([40.0, 10.0]), []
 
     def once(host, text, tone, seed):
         seeds.append(seed)
@@ -137,3 +137,23 @@ def test_tone_is_only_added_when_asked():
     v = object.__new__(qwen.Voicer)
     v.cfg, v.hosts = cfg.tts, {h.name: h for h in cfg.script.hosts}
     assert "Ici" not in v.instruct("Maya", "") and "amusée" in v.instruct("Maya", "amusée")
+
+
+def _hum(hz, seconds, sr=24000):
+    t = np.arange(int(seconds * sr)) / sr
+    return (0.1 * sum(np.sin(2 * np.pi * hz * k * t) / k for k in (1, 2, 3))).astype(np.float32)
+
+
+def test_median_pitch():
+    for hz in (100, 220):
+        assert abs(qwen.median_pitch(_hum(hz, 2), 24000) - hz) < 0.05 * hz
+    assert qwen.median_pitch(np.zeros(48000, np.float32), 24000) is None
+
+
+def test_say_rejects_a_voice_that_is_not_the_hosts():
+    from ausculta.config import load_podcast
+    cfg = load_podcast()
+    v = object.__new__(qwen.Voicer)
+    v.cfg, v.hosts, takes = cfg.tts, {h.name: h for h in cfg.script.hosts}, iter([110, 112, 215])
+    v._once = lambda *a: (_hum(next(takes), 10), 24000)
+    assert abs(qwen.median_pitch(v.say("Maya", "x" * 150)[0], 24000) - 215) < 10

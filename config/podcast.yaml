@@ -73,6 +73,7 @@ script:
       voice: >-
         Voix de femme française native, environ trente ans, timbre chaud et clair, accent
         parisien neutre.
+      pitch: [160, 300]   # Hz; a turn outside is made again
       role: >-
         venue des maths appliquées et du machine learning. Précise, curieuse, elle aime les
         modèles simples et les bonnes comparaisons, et se méfie des gros modèles opaques.
@@ -80,6 +81,7 @@ script:
       voice: >-
         Voix d'homme français natif, environ quarante ans, timbre grave et doux, accent
         parisien neutre.
+      pitch: [70, 155]
       role: >-
         biologiste du développement. Il pense d'abord à l'embryon et à l'expérience, demande ce
         qui a vraiment été mesuré, et ne se laisse pas impressionner par un joli score.

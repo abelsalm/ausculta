@@ -1,7 +1,7 @@
 """Compare the two ways of keeping the hosts' voices (see src/ausculta/tts/qwen.py), with the
 podcast's own settings, on a scene long enough to hear whether a voice drifts.
 
-    python voice_test.py out/   → A-design.mp3, B-clone.mp3, sample-<host>.wav, report.md
+    python voice_test.py out   → A-design.mp3, B-clone.mp3, sample-<host>.wav, report.md
 """
 
 import gc

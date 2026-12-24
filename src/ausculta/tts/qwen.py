@@ -102,6 +102,23 @@ def tidy(audio: np.ndarray, sr: int) -> np.ndarray:
     return out * (0.98 / peak) if peak > 0.98 else out
 
 
+def median_pitch(audio: np.ndarray, sr: int) -> float | None:
+    """Median pitch of the voice in Hz (autocorrelation); None when there is too little voice."""
+    size, hop = int(0.085 * sr), int(0.04 * sr)
+    lo, hi = sr // 350, sr // 65
+    found = []
+    for i in range(0, len(audio) - size, hop):
+        w = audio[i: i + size] - audio[i: i + size].mean()
+        if np.sqrt(np.mean(w ** 2)) < 0.4 * SPEECH_RMS:
+            continue
+        spectrum = np.fft.rfft(w, 2 * size)
+        ac = np.fft.irfft(np.abs(spectrum) ** 2)[: hi + 1]
+        k = lo + int(np.argmax(ac[lo:hi]))
+        if ac[k] > 0.5 * ac[0]:
+            found.append(sr / k)
+    return float(np.median(found)) if len(found) >= 8 else None
+
+
 # ── Model ────────────────────────────────────────────────────────────────────
 
 class Voicer:
@@ -148,16 +165,21 @@ class Voicer:
         return tidy(wavs[0], sr), sr
 
     def say(self, host: str, text: str, tone: str = "") -> tuple[np.ndarray, int]:
-        """The turn's audio; tried again (another random draw) when its length makes no sense."""
-        best = None
-        for attempt in range(3):
+        """The turn's audio; tried again (another random draw) when its length makes no sense or
+        when it is not the host's voice."""
+        best, pitch = None, self.hosts[host].pitch
+        for attempt in range(4):
             # The same seed for all turns of a host keeps the voice closer from turn to turn.
             audio, sr = self._once(host, text, tone, zlib.crc32(host.encode()) % 10_000 + attempt)
-            miss = abs(len(audio) / sr - expected_s(text))
-            if best is None or miss < best[0]:
-                best = (miss, audio, sr)
-            if plausible(len(audio) / sr, text):
+            hz = median_pitch(audio, sr) if pitch else None
+            someone_else = hz is not None and not pitch[0] <= hz <= pitch[1]
+            odd = not plausible(len(audio) / sr, text)
+            rank = (someone_else + odd, abs(len(audio) / sr - expected_s(text)))
+            if best is None or rank < best[0]:
+                best = (rank, audio, sr)
+            if not (someone_else or odd):
                 break
+            print(f"[tts] made again: {'other voice' if someone_else else 'odd length'}", flush=True)
         return best[1], best[2]
 
 

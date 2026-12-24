@@ -57,6 +57,9 @@ class Host(BaseModel):
     name: str
     role: str = ""                  # who this host is, for the script writer
     voice: str                      # the voice, described in French (tts.method: design)
+    # Usual pitch of the voice in Hz: a turn outside it is made again. A voice described in words
+    # sometimes comes out as someone else (once, a man for Maya).
+    pitch: tuple[float, float] | None = None
     # tts.method: clone — a clean recording of the voice (path in the repo) and its exact words.
     sample: str | None = None
     sample_text: str | None = None
