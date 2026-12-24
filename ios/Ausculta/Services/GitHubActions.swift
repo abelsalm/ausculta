@@ -33,6 +33,15 @@ struct GitHubActions {
                            body: JSONSerialization.data(withJSONObject: body))
     }
 
+    /// Save the top 10 ratings: paper id → "under", "over", anything else = taken back.
+    func saveRatings(_ ratings: [String: String]) async throws {
+        let changes = ratings.mapValues { ["under", "over"].contains($0) ? $0 as Any : NSNull() }
+        let text = String(decoding: try JSONSerialization.data(withJSONObject: changes), as: UTF8.self)
+        let body: [String: Any] = ["ref": Repo.branch, "inputs": ["changes": text]]
+        _ = try await send("actions/workflows/\(Repo.ratingsWorkflow)/dispatches",
+                           body: JSONSerialization.data(withJSONObject: body))
+    }
+
     /// The latest runs, newest first.
     func runs() async throws -> [Run] {
         struct Answer: Decodable { var workflowRuns: [Run] }

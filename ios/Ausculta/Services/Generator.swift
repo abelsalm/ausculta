@@ -12,7 +12,7 @@ final class Generator {
         case failed(String)
     }
 
-    static let usualMinutes = 20
+    static let usualMinutes = 45
 
     private(set) var state = State.idle
     private(set) var hasToken = TokenStore.load() != nil
@@ -99,13 +99,18 @@ final class Generator {
         }
     }
 
-    /// The workflow's current step, in plain words.
+    /// Where the run is, in plain words (job names of daily.yml).
     private static func describe(_ jobs: [GitHubActions.Job]) -> String? {
-        guard let job = jobs.first(where: { $0.name == "episode" && $0.status == "in_progress" }) else { return nil }
-        guard let name = job.steps?.first(where: { $0.status == "in_progress" })?.name else { return nil }
-        if name.hasPrefix("Run ausculta") { return "Reading papers, writing and recording" }
-        if name.hasPrefix("Publish") || name.hasPrefix("Upload") || name.hasPrefix("Notify") { return "Publishing" }
-        return "Getting the machine ready"
+        let voices = jobs.filter { $0.name.hasPrefix("voice") }
+        if jobs.contains(where: { $0.name == "episode" && $0.status == "in_progress" }) { return "Publishing" }
+        if voices.contains(where: { $0.status != "completed" }) {
+            let done = voices.filter { $0.status == "completed" }.count
+            return "Recording the voices (\(done)/\(voices.count) parts done)"
+        }
+        if jobs.contains(where: { $0.name == "write" && $0.status == "in_progress" }) {
+            return "Choosing the papers and writing the script"
+        }
+        return nil
     }
 
     #if DEBUG

@@ -133,6 +133,7 @@ struct TopEntry: Codable, Hashable, Identifiable {
     var reason: String
     var url: URL?
     var source: String?
+    var topic: String?              // the topic of your profile it serves best
 }
 
 /// The script, as published for the transcript view (speech markup already removed).

@@ -5,7 +5,7 @@ import AppIntents
 struct GenerateEpisodeIntent: AppIntent {
     static let title: LocalizedStringResource = "Make Today's Episode"
     static let description = IntentDescription(
-        "Starts today's episode on GitHub. It is ready about 20 minutes later.")
+        "Starts today's episode on GitHub. It is ready about 45 minutes later.")
     static let openAppWhenRun = false
     static let authenticationPolicy = IntentAuthenticationPolicy.alwaysAllowed
 
@@ -27,7 +27,7 @@ struct GenerateEpisodeIntent: AppIntent {
             return .result(dialog: "An episode is already being made.")
         }
         try await github.startEpisode(onlyIfMissing: !evenIfTodayHasOne)
-        return .result(dialog: "Asked for today's episode. It takes about 20 minutes.")
+        return .result(dialog: "Asked for today's episode. It takes about 45 minutes.")
     }
 
     struct MissingToken: Error, CustomLocalizedStringResourceConvertible {

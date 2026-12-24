@@ -2,6 +2,7 @@ import SwiftUI
 
 /// The day's 10 best-scored candidates: picked ones first, then the runners-up.
 struct Top10View: View {
+    @Environment(Ratings.self) private var ratings
     let episode: Episode
 
     var body: some View {
@@ -17,7 +18,7 @@ struct Top10View: View {
             }
             .inkCard(blob: .leaf)
             .padding(20)
-            Text("Score = relevance to your profile, given by the reranker (0–10). Tap a paper for more.")
+            Text(ratings.errorMessage ?? "Score = relevance to your profile (0–10). Tap a paper for more. If a score looks wrong to you, say so: the next rankings take it into account.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 24)
@@ -37,6 +38,7 @@ struct Top10View: View {
 struct Top10Row: View {
     let rank: Int
     let entry: TopEntry
+    @Environment(Ratings.self) private var ratings
     @State private var expanded = false
 
     var body: some View {
@@ -63,6 +65,11 @@ struct Top10Row: View {
                             .foregroundStyle(.secondary)
                     }
                 }
+                if let topic = entry.topic {
+                    Label(topic, systemImage: "tag")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color.plum)
+                }
                 Text(entry.summary)
                     .font(.footnote)
                     .foregroundStyle(Color.ink.opacity(0.7))
@@ -77,11 +84,35 @@ struct Top10Row: View {
                             .tint(Color.leafDeep)
                     }
                 }
+                HStack(spacing: 8) {
+                    ratingButton(.under, "Underrated", "arrow.up")
+                    ratingButton(.over, "Overrated", "arrow.down")
+                }
+                .padding(.top, 2)
             }
             Spacer(minLength: 0)
         }
         .contentShape(.rect)
         .onTapGesture { withAnimation(.snappy) { expanded.toggle() } }
+    }
+
+    /// Optional: tap to rate the score, tap again to take it back.
+    private func ratingButton(_ value: Ratings.Value, _ title: String, _ icon: String) -> some View {
+        let isOn = ratings.value(for: entry.id) == value
+        return Button {
+            withAnimation(.snappy) { ratings.toggle(value, for: entry.id) }
+        } label: {
+            Label(title, systemImage: icon)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(isOn ? Color.ink : .secondary)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(isOn ? Color.leaf : .clear, in: .capsule)
+                .overlay { Capsule().strokeBorder(Color.ink.opacity(isOn ? 1 : 0.25), lineWidth: 1) }
+                .contentShape(.capsule)
+        }
+        .buttonStyle(.borderless)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 
@@ -102,4 +133,5 @@ struct ScoreBadge: View {
 
 #Preview {
     NavigationStack { Top10View(episode: Sample.episode) }
+        .previewEnvironment()
 }

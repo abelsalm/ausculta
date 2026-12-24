@@ -4,6 +4,7 @@ import Foundation
 enum Repo {
     static let name = "abelsalm/ausculta"
     static let workflow = "daily.yml"
+    static let ratingsWorkflow = "ratings.yml"
     static let branch = "main"
 
     /// GitHub's page to create a token limited to chosen repositories.
