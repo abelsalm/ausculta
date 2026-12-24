@@ -143,3 +143,24 @@ def test_apply_changes():
         {"first": 0, "last": 1, "turns": new("bad")}, {"first": 1, "last": 9, "turns": new("bad")}])
     texts = [t.text for t in out]
     assert texts in (["1", "a", "b", "c", "4", "z"], ["1", "2", "overlap", "z"])
+
+
+def test_a_short_segment_is_tried_again_and_never_stops_the_episode(monkeypatch, cfg):
+    long, tried = FakeCall(), []
+
+    def fake(prompt, **kw):
+        res = long(prompt, **kw)
+        if kw["label"].startswith("script:2612.00001"):
+            tried.append(kw["label"])
+            if always or len(tried) == 1:
+                for t in res.data["turns"]:
+                    t["text"] = "trop court"
+        return res
+
+    monkeypatch.setattr(writer, "call", fake)
+    for always, attempts in ((False, 2), (True, 3)):
+        tried.clear()
+        script, skipped = writer.write_script(load_profile(), [_paper(1), _paper(2)], cfg, "d",
+                                              say=lambda *_: None)
+        assert len(tried) == attempts and not skipped
+        assert [s.paper_id for s in script.segments] == [None, "2612.00001", "2612.00002", None]

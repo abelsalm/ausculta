@@ -261,6 +261,14 @@ def check_clarity(seg: Segment, plan: dict, paper: Paper, cfg: ScriptCfg, say=pr
 
 # ── Writing ──────────────────────────────────────────────────────────────────
 
+class TooShortError(LLMError):
+    """The segment is much shorter than asked. It is kept, in case no other attempt does better."""
+
+    def __init__(self, seg: Segment, plan: dict):
+        super().__init__(f"segment for {seg.paper_id} too short ({_words(seg.turns)} words)")
+        self.seg, self.plan = seg, plan
+
+
 def _write_segment(profile, paper, pick, text, method, i, n, prev, words, cfg,
                    model: str | None = None, tag: str = "",
                    anchors: list[Anchor] | None = None,
@@ -283,7 +291,7 @@ def _write_segment(profile, paper, pick, text, method, i, n, prev, words, cfg,
                   concepts=[c["name"] for c in plan["concepts"][:MAX_CONCEPTS]
                             if c["name"].lower() not in already])
     if _words(seg.turns) < MIN_FRACTION * words:
-        raise LLMError(f"segment for {paper.id} too short ({_words(seg.turns)} words)")
+        raise TooShortError(seg, plan)
     return seg, plan
 
 
@@ -303,13 +311,14 @@ def write_script(profile: Profile, papers: list[tuple[Paper, Pick, str, str, lis
         k = len(segments) + 1
         words = int(minutes[i - 1] * cfg.words_per_minute)
         # Attempts, in order: full text with the main model; full text with the
-        # refusal-fallback model; abstract only with the main model; then skip.
+        # refusal-fallback model; abstract only with the main model; then skip (or keep the
+        # longest of the segments that were too short).
         attempts = [(text, method, words, None, "")]
         if cfg.refusal_fallback_model:
             attempts.append((text, method, words, cfg.refusal_fallback_model, ":fallback"))
         if text:
             attempts.append(("", "abstract-only", short, None, ":abstract"))
-        seg = None
+        seg, shorts = None, []
         for a_text, a_method, a_words, a_model, tag in attempts:
             try:
                 seg, plan = _write_segment(profile, paper, pick, a_text, a_method, k, n, prev, a_words,
@@ -320,6 +329,13 @@ def write_script(profile: Profile, papers: list[tuple[Paper, Pick, str, str, lis
             except RefusalError:
                 say(f"[script] paper {i}/{n}: refused by the safety classifier"
                     + (f" (attempt '{tag[1:]}')" if tag else ""))
+            except TooShortError as e:
+                say(f"[script] paper {i}/{n}: too short ({_words(e.seg.turns)} words for {a_words})")
+                if e.seg.turns:
+                    shorts.append(e)
+        if seg is None and shorts:
+            best = max(shorts, key=lambda e: _words(e.seg.turns))
+            seg, plan = best.seg, best.plan
         if seg is None:
             say(f"[script] paper {i}/{n}: every attempt refused; skipping this paper")
             skipped.append(pick)

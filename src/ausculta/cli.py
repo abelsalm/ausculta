@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 from collections import defaultdict
 from datetime import date
 from pathlib import Path
@@ -48,6 +49,10 @@ def run(
     except pipeline.NoEpisode as e:
         typer.echo(f"\nNo episode today: {e}")
         return
+    except Exception as e:
+        if os.environ.get("GITHUB_ACTIONS"):     # shown on the run's page, without opening the log
+            typer.echo(f"::error::{type(e).__name__}: {' '.join(str(e).split())[:400]}")
+        raise
     typer.echo(f"\nDone → {ep.name if quiet else ep}")
 
 
