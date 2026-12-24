@@ -197,7 +197,11 @@ def fit(text: str, max_words: int) -> tuple[str, bool]:
 # ── Entry point ──────────────────────────────────────────────────────────────
 
 MIN_WORDS = 800               # less than this is not a paper (error page, scanned PDF…)
-RETRY_WAITS_S = (10, 30, 90, 240)  # arXiv and bioRxiv sometimes turn down GitHub's shared IPs
+RETRY_WAITS_S = (10, 30, 60)
+# bioRxiv allows so many requests a minute per IP address, which GitHub's machines share with
+# others. Its 429 answer says when the next minute starts ("Retry-After"): asking again right
+# then works, any other moment is usually too late.
+MAX_TOLD_WAITS = 10
 
 
 def _from_html(url: str) -> str:
@@ -212,7 +216,8 @@ def _from_pdf(url: str) -> str:
 def _try(read, url: str, waits, why: list[str]) -> str | None:
     """The paper's text, retrying refused downloads; None when it can't be had. The reason of
     each failure is added to `why`."""
-    for attempt in range(len(waits) + 1):
+    attempt = told = 0
+    while True:
         try:
             text = read(url)
             if len(text.split()) > MIN_WORDS:
@@ -224,14 +229,20 @@ def _try(read, url: str, waits, why: list[str]) -> str | None:
             why.append(f"HTTP {e.response.status_code}")
             if e.response.status_code == 404:
                 return None
+            after = e.response.headers.get("Retry-After", "")
+            if e.response.status_code == 429 and after.isdigit() and told < MAX_TOLD_WAITS and waits:
+                told += 1
+                time.sleep(min(int(after), 120) + 1)
+                continue
         except httpx.HTTPError as e:
             why.append(type(e).__name__)
         except Exception as e:    # noqa: BLE001 — pypdf raises many types on odd PDFs
             why.append(f"unreadable ({type(e).__name__})")
             return None
-        if attempt < len(waits):
-            time.sleep(waits[attempt])
-    return None
+        if attempt >= len(waits):
+            return None
+        time.sleep(waits[attempt])
+        attempt += 1
 
 
 def get_fulltext(paper: Paper, max_words: int = 16000, waits=RETRY_WAITS_S, say=None) -> tuple[str, str]:

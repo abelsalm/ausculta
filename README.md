@@ -115,7 +115,8 @@ Zotero is closed); `zotero.enabled: false` turns anchors off.
 4. **fulltext**: the picks' full text (arXiv HTML with LaTeX math, or PDF; bioRxiv PDF), without
    references, page banners and line numbers. Above 16,000 words the supplement is cut first, then
    the methods; the results, discussion and data availability are kept. If a paper can't be
-   downloaded after several minutes of tries (the log says why), its abstract is used, its segment
+   downloaded after several tries (bioRxiv limits requests per minute and says how long to wait; the
+   log says why it failed), its abstract is used, its segment
    is shorter, and the hosts say so. The app shows which one it was.
 5. **anchor**: up to 3 close papers of your Zotero library are proposed per pick; the script
    writer, who reads the full paper, keeps at most one genuine link.

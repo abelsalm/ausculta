@@ -101,3 +101,39 @@ def test_get_fulltext_retries_then_falls_back(monkeypatch):
 
 def test_coverage():
     assert [coverage(m) for m in ("html", "pdf, shortened", "abstract-only")] == ["full", "shortened", "abstract"]
+
+
+def test_429_waits_as_long_as_told(monkeypatch):
+    import httpx
+
+    from ausculta.sources import fulltext as ft
+    slept, answers = [], [("53",), ("7",), "word " * 900]
+    monkeypatch.setattr(ft.time, "sleep", slept.append)
+
+    def read(url):
+        a = answers.pop(0)
+        if isinstance(a, tuple):
+            request = httpx.Request("GET", url)
+            raise httpx.HTTPStatusError("429", request=request, response=httpx.Response(
+                429, headers={"Retry-After": a[0]}, request=request))
+        return a
+
+    why = []
+    assert ft._try(read, "https://x", (10,), why).startswith("word")
+    assert slept == [54, 8] and why == ["HTTP 429", "HTTP 429"]
+
+
+def test_429_gives_up_in_the_end(monkeypatch):
+    import httpx
+
+    from ausculta.sources import fulltext as ft
+    slept = []
+    monkeypatch.setattr(ft.time, "sleep", slept.append)
+
+    def read(url):
+        request = httpx.Request("GET", url)
+        raise httpx.HTTPStatusError("429", request=request, response=httpx.Response(
+            429, headers={"Retry-After": "5"}, request=request))
+
+    assert ft._try(read, "https://x", (10, 30), []) is None
+    assert slept == [6] * ft.MAX_TOLD_WAITS + [10, 30]
