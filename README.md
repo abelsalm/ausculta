@@ -215,7 +215,7 @@ Every stage writes to `data/episodes/<episode>/` and is **skipped if its output 
 - The embedding model, pip packages and the state (papers already featured, embedding cache, key
   papers, Zotero snapshot) are kept between runs with the Actions cache.
 - Artifacts of a public repo are public: the papers' texts are never put in them.
-- *voice test* workflow: a short scene with both voice methods, on the `voice-test` release.
+- *voice test* workflow: a short scene with each voice description listed in `voice_test.py`, on the `voice-test` release.
 - *Trial episode*: on a branch other than main, push a change to `.github/trial`. The episode goes
   to the `trial` release and not to the app.
 - *app check* workflow: checks that the iPhone app compiles.
