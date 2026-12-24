@@ -197,7 +197,7 @@ def fit(text: str, max_words: int) -> tuple[str, bool]:
 # ── Entry point ──────────────────────────────────────────────────────────────
 
 MIN_WORDS = 800               # less than this is not a paper (error page, scanned PDF…)
-RETRY_WAITS_S = (10, 30, 60)  # arXiv and bioRxiv sometimes turn down GitHub's shared IPs
+RETRY_WAITS_S = (10, 30, 90, 240)  # arXiv and bioRxiv sometimes turn down GitHub's shared IPs
 
 
 def _from_html(url: str) -> str:
@@ -209,33 +209,37 @@ def _from_pdf(url: str) -> str:
     return pdf_to_text(data) if data.startswith(b"%PDF") else ""  # "" = a bot-check page
 
 
-def _try(read, url: str, waits) -> str | None:
-    """The paper's text, retrying refused downloads; None when it can't be had."""
+def _try(read, url: str, waits, why: list[str]) -> str | None:
+    """The paper's text, retrying refused downloads; None when it can't be had. The reason of
+    each failure is added to `why`."""
     for attempt in range(len(waits) + 1):
         try:
             text = read(url)
             if len(text.split()) > MIN_WORDS:
                 return text
+            why.append("too short" if text else "not a PDF")
             if text:
                 return None       # downloaded, but not a usable paper: no point in retrying
         except httpx.HTTPStatusError as e:
+            why.append(f"HTTP {e.response.status_code}")
             if e.response.status_code == 404:
                 return None
-        except httpx.HTTPError:
-            pass
-        except Exception:         # pypdf raises many types on odd PDFs
+        except httpx.HTTPError as e:
+            why.append(type(e).__name__)
+        except Exception as e:    # noqa: BLE001 — pypdf raises many types on odd PDFs
+            why.append(f"unreadable ({type(e).__name__})")
             return None
         if attempt < len(waits):
             time.sleep(waits[attempt])
     return None
 
 
-def get_fulltext(paper: Paper, max_words: int = 16000, waits=RETRY_WAITS_S) -> tuple[str, str]:
+def get_fulltext(paper: Paper, max_words: int = 16000, waits=RETRY_WAITS_S, say=None) -> tuple[str, str]:
     """Return (text, method): 'html' or 'pdf', with ', shortened' when something other than the
     supplement was cut, or ('', 'abstract-only').
 
     arXiv: HTML rendering first, PDF as fallback. bioRxiv: PDF (on the first days its HTML page
-    only has the abstract).
+    only has the abstract). `say` gets the reasons of the failures (no title: logs are public).
     """
     sources = []
     if paper.source == "arxiv":
@@ -243,11 +247,17 @@ def get_fulltext(paper: Paper, max_words: int = 16000, waits=RETRY_WAITS_S) -> t
     pdf_url = paper.pdf_url or (f"https://arxiv.org/pdf/{paper.id}" if paper.source == "arxiv" else None)
     if pdf_url:
         sources.append(("pdf", _from_pdf, pdf_url))
+    result = "", "abstract-only"
     for method, read, url in sources:
-        if text := _try(read, url, waits):
+        why: list[str] = []
+        text = _try(read, url, waits, why)
+        if why and say:
+            say(f"[fulltext] {paper.source} {method}: {', '.join(why)}" + (" → then OK" if text else ""))
+        if text:
             text, shortened = fit(text, max_words)
-            return text, method + (", shortened" if shortened else "")
-    return "", "abstract-only"
+            result = text, method + (", shortened" if shortened else "")
+            break
+    return result
 
 
 def coverage(method: str) -> str:

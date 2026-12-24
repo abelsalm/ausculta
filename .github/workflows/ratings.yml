@@ -1,0 +1,33 @@
+# Saves the "underrated" / "overrated" ratings sent by the iPhone app into ratings.json on the
+# rolling `feed` release. The next episodes' ranking takes them into account.
+# The app sends all its ratings each time, so a run replaced by a newer one loses nothing.
+
+name: ratings
+
+on:
+  workflow_dispatch:
+    inputs:
+      changes:
+        description: 'JSON: {"<paper id>": "under" | "over" | null}'
+        required: true
+
+concurrency:
+  group: ausculta-ratings
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  save:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CHANGES: ${{ inputs.changes }}
+      TZ: Europe/Paris
+    steps:
+      - uses: actions/checkout@v4
+      - run: .github/scripts/get-feed.sh
+      - run: PYTHONPATH=src python3 -m ausculta.ratings --feed feed/feed.json --file feed/ratings.json
+      - run: gh release upload feed feed/ratings.json --clobber

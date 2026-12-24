@@ -11,6 +11,13 @@
 # published for the iOS app: a GitHub Release per episode (episode-<podcast id>-<date>:
 # MP3 + transcript) and feed.json on the rolling `feed` release (read by the app).
 #
+# Four jobs: `plan` (which episode), `write` (choose the papers, write the script), `voice` (8 machines
+# share the turns, the speech model being slow on CPU) and `episode` (assemble, publish, notify).
+# The app shows the progress from these names (Generator.swift): keep them in sync.
+#
+# A push that changes .github/trial on a working branch makes a trial episode: nothing is added to
+# the feed, the result goes to the `trial` release.
+#
 # GitHub starts scheduled runs late (sometimes by hours) or not at all. So the iPhone app can start
 # this workflow too (its button, or a Shortcuts automation in the morning), and the schedule is a
 # backup: it only makes an episode when the day has none yet.
@@ -23,6 +30,9 @@ on:
     - cron: "17 5 * * *"
     - cron: "43 6 * * *"
     - cron: "23 8 * * *"
+  push:
+    branches-ignore: [main]
+    paths: [.github/trial]
   workflow_dispatch:
     inputs:
       episode:
@@ -37,14 +47,14 @@ on:
         description: "Stop after this stage"
         type: choice
         default: assemble
-        options: [fetch, filter, rerank, fulltext, anchor, script, tts, assemble]
+        options: [fetch, filter, rerank, fulltext, anchor, script, assemble]
       notify:
         description: "Send the phone notification"
         type: boolean
         default: true
 
 concurrency:
-  group: ausculta-daily
+  group: ausculta-${{ github.event_name == 'push' && 'trial' || 'daily' }}
   cancel-in-progress: false
 
 permissions:
@@ -52,6 +62,10 @@ permissions:
 
 env:
   TZ: Europe/Paris   # decides which day an episode belongs to
+  UNTIL: ${{ inputs.until || 'assemble' }}
+  HF_HUB_DISABLE_PROGRESS_BARS: "1"
+  TQDM_DISABLE: "1"
+  PYTHONUNBUFFERED: "1"
 
 jobs:
   # A few seconds: which episode to make, or nothing to do.
@@ -82,19 +96,16 @@ jobs:
           if [ "$ONLY_IF_MISSING" = true ]; then args+=(--only-if-missing); fi
           PYTHONPATH=src python3 -m ausculta.episodes "${args[@]}" | tee -a "$GITHUB_OUTPUT"
 
-  episode:
+  # Choose the papers and write the script.
+  write:
     needs: plan
     if: needs.plan.outputs.skip != 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 60
+    outputs:
+      made: ${{ steps.run.outputs.made }}   # true when there is a script to voice
     env:
       EPISODE: ${{ needs.plan.outputs.episode }}
-      UNTIL: ${{ inputs.until || 'assemble' }}
-      NOTIFY: ${{ github.event_name == 'schedule' || inputs.notify }}
-      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-      HF_HUB_DISABLE_PROGRESS_BARS: "1"
-      TQDM_DISABLE: "1"
-      PYTHONUNBUFFERED: "1"
     steps:
       - uses: actions/checkout@v4
 
@@ -104,20 +115,8 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
 
-      - name: System packages (espeak-ng, ffmpeg)
-        run: |
-          # A slow package mirror once took 21 minutes: give up after 3 and try again.
-          for attempt in 1 2 3; do
-            if sudo timeout 180 apt-get update -qq &&
-               sudo timeout 180 apt-get install -y -qq --download-only espeak-ng ffmpeg > /dev/null; then break; fi
-            echo "Attempt $attempt failed."
-          done
-          sudo apt-get install -y -qq espeak-ng ffmpeg > /dev/null
-
       - name: Python packages (CPU torch first)
         run: |
-          # torch 2.16 removed torch.jit.script, which spaCy's curated-transformers (loaded by
-          # Kokoro's phonemizer) still uses: every run failed at the voice stage from 16 Dec 2026.
           pip install -q "torch<2.16" --index-url https://download.pytorch.org/whl/cpu
           pip install -q -e .
 
@@ -135,17 +134,11 @@ jobs:
           fi
           echo "Claude token OK"
 
-      - name: Restore models (SPECTER, Kokoro)
+      - name: Restore the embedding model (SPECTER)
         uses: actions/cache@v4
         with:
           path: ~/.cache/huggingface
-          key: hf-models-v1
-
-      - name: Check the voices load
-        # Before any Claude call: a broken install should fail here in a minute, not after the script.
-        run: |
-          python -c "from kokoro import KPipeline; [KPipeline(lang_code=l, repo_id='hexgrad/Kokoro-82M') for l in 'ab']"
-          echo "Kokoro OK"
+          key: hf-specter-v1
 
       - name: Restore state (featured papers, embedding cache, key papers, Zotero snapshot)
         uses: actions/cache/restore@v4
@@ -158,21 +151,27 @@ jobs:
           key: state-${{ github.run_id }}
           restore-keys: state-
 
-      - name: Papers already shown (history.json)
+      - name: Papers already shown, notions already explained, your ratings
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           .github/scripts/get-feed.sh
           mkdir -p data
-          if [ -f feed/history.json ]; then cp feed/history.json data/history.json; fi
+          for f in history.json ratings.json; do if [ -f "feed/$f" ]; then cp "feed/$f" data/; fi; done
           ausculta history --feed feed/feed.json
 
       - name: Run ausculta
+        id: run
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           ZOTERO_API_KEY: ${{ secrets.ZOTERO_API_KEY }}
           ZOTERO_USER_ID: ${{ secrets.ZOTERO_USER_ID }}
-        run: ausculta run --quiet --episode "$EPISODE" --until "$UNTIL"
+        run: |
+          if [ "$UNTIL" = assemble ]; then stop=script; else stop="$UNTIL"; fi
+          ausculta run --quiet --episode "$EPISODE" --until "$stop"
+          if [ "$UNTIL" = assemble ] && [ -f "data/episodes/$EPISODE/script.json" ]; then
+            echo "made=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Save state
         if: always()
@@ -185,27 +184,149 @@ jobs:
             data/usage.jsonl
           key: state-${{ github.run_id }}
 
-      - name: Upload episode
+      # Only what the next jobs need: artifacts are public, so not the papers' texts.
+      - name: Hand over the script
         if: always()
         uses: actions/upload-artifact@v4
         with:
+          overwrite: true   # when failed jobs are run again
+          name: script
+          retention-days: 7
+          path: |
+            data/episodes/${{ env.EPISODE }}/script.json
+            data/episodes/${{ env.EPISODE }}/script.md
+            data/episodes/${{ env.EPISODE }}/papers.json
+            data/episodes/${{ env.EPISODE }}/ranked.json
+            data/episodes/${{ env.EPISODE }}/filtered.json
+            data/episodes/${{ env.EPISODE }}/top10.md
+          if-no-files-found: ignore
+
+  # The same script always gives the same shares, so each machine finds its own turns.
+  voice:
+    needs: [plan, write]
+    if: needs.write.outputs.made == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
+    env:
+      EPISODE: ${{ needs.plan.outputs.episode }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Python packages (CPU torch first)
+        run: |
+          pip install -q "torch<2.16" torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install -q -e ".[voice]"
+      - uses: actions/download-artifact@v4
+        with:
+          name: script
+          path: data/episodes/${{ env.EPISODE }}
+      - name: Voice a share of the script
+        run: |
+          # Turns already voiced are kept, so a second try only does what is missing.
+          args=(--episode "$EPISODE" --part ${{ matrix.part }} --parts ${{ strategy.job-total }})
+          ausculta tts "${args[@]}" || { sleep 30; ausculta tts "${args[@]}"; }
+      - uses: actions/upload-artifact@v4
+        with:
+          overwrite: true   # when failed jobs are run again
+          name: clips-${{ matrix.part }}
+          path: data/episodes/${{ env.EPISODE }}/clips
+          retention-days: 2
+          if-no-files-found: ignore
+
+  episode:
+    needs: [plan, write, voice]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.skip != 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      EPISODE: ${{ needs.plan.outputs.episode }}
+      MADE: ${{ needs.write.outputs.made }}
+      NOTIFY: ${{ github.event_name == 'schedule' || inputs.notify }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Stop if a previous job failed
+        if: needs.write.result == 'failure' || needs.voice.result == 'failure'
+        run: |
+          echo "::error::The script or the voices could not be made: see the jobs before this one."
+          exit 1
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Packages (ffmpeg, a few Python ones)
+        if: env.MADE == 'true'
+        run: |
+          # A slow package mirror once took 21 minutes: give up after 3 and try again.
+          for attempt in 1 2 3; do
+            if sudo timeout 180 apt-get update -qq &&
+               sudo timeout 180 apt-get install -y -qq --download-only ffmpeg > /dev/null; then break; fi
+            echo "Attempt $attempt failed."
+          done
+          sudo apt-get install -y -qq ffmpeg > /dev/null
+          pip install -q numpy scipy soundfile pydantic pyyaml typer
+          pip install -q --no-deps -e .
+
+      - uses: actions/download-artifact@v4
+        if: env.MADE == 'true'
+        with:
+          name: script
+          path: data/episodes/${{ env.EPISODE }}
+      - uses: actions/download-artifact@v4
+        if: env.MADE == 'true'
+        with:
+          pattern: clips-*
+          merge-multiple: true
+          path: data/episodes/${{ env.EPISODE }}/clips
+
+      - name: Assemble
+        if: env.MADE == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          .github/scripts/get-feed.sh
+          if [ -f feed/history.json ]; then cp feed/history.json data/history.json; fi
+          ausculta history --feed feed/feed.json
+          ausculta assemble --episode "$EPISODE"
+
+      - name: Upload episode
+        if: env.MADE == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          overwrite: true   # when failed jobs are run again
           name: ausculta-${{ env.EPISODE }}
           path: |
             data/episodes/${{ env.EPISODE }}/episode.mp3
-            data/episodes/${{ env.EPISODE }}/script.md
-            data/episodes/${{ env.EPISODE }}/top10.md
             data/episodes/${{ env.EPISODE }}/episode.json
             data/episodes/${{ env.EPISODE }}/chapters.json
-          if-no-files-found: ignore
+
+      - name: Put a trial on the trial release
+        if: github.event_name == 'push' && env.MADE == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view trial > /dev/null 2>&1 || gh release create trial --prerelease --latest=false \
+            --title "Trial episode" --notes "Made from a working branch; not in the app's feed."
+          cd "data/episodes/$EPISODE"
+          gh release upload trial episode.mp3 script.md top10.md episode.json chapters.json --clobber
 
       - name: Publish for the app (GitHub Releases + feed.json)
         id: publish
-        if: success() && env.UNTIL == 'assemble'
+        if: github.event_name != 'push' && env.MADE == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           dir="data/episodes/$EPISODE"
-          if [ ! -f "$dir/episode.mp3" ]; then echo "No episode to publish."; exit 0; fi
           podcast=$(python -c "from ausculta.config import load_podcast; print(load_podcast().id)")
           tag="episode-$podcast-$EPISODE"
           base="https://github.com/$GITHUB_REPOSITORY/releases/download/$tag"

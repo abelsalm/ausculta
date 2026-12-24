@@ -8,6 +8,7 @@ data/episodes/<episode>/   (the day, then <day>-2, <day>-3…; see episodes.py)
     anchors.json      closest paper of your Zotero library to each pick
     fulltext/<id>.txt full text of each pick
     script.json       the script (structured) — script.md is a readable copy
+    papers.json       the papers of the script, as shown in the app
     clips/*.wav       one clip per spoken turn
     episode.mp3       the episode, with chapters
     chapters.json     chapter start times
@@ -15,6 +16,9 @@ data/episodes/<episode>/   (the day, then <day>-2, <day>-3…; see episodes.py)
 
 A stage is skipped when its output already exists, so you can delete one file
 (e.g. script.json) and rerun to redo only that stage and the ones after it.
+
+The last two stages can run on other machines than the first ones: `voice` needs script.json,
+`finish` needs script.json, papers.json, ranked.json and the clips.
 """
 
 from __future__ import annotations
@@ -25,12 +29,11 @@ import shutil
 from datetime import date
 from pathlib import Path
 
-from . import history
+from . import history, ratings
 from .config import DATA_DIR, PodcastCfg, Profile
 from .episodes import parse
 from .models import Anchor, Paper, Pick, Script, ScoredPaper, TopEntry
 from .store import Store
-from .tts.markup import display
 
 log = logging.getLogger(__name__)
 
@@ -41,7 +44,7 @@ STAGE_OUTPUTS = {
     "rerank": ["ranked.json", "top10.md"],
     "fulltext": ["fulltext"],
     "anchor": ["anchors.json"],
-    "script": ["script.json", "script.md"],
+    "script": ["script.json", "script.md", "papers.json"],
     "tts": ["clips"],
     "assemble": ["episode.mp3", "chapters.json", "episode.json"],
 }
@@ -101,6 +104,21 @@ def key_papers(profile: Profile, zotero_cfg=None, say=print) -> list[Paper]:
     return found
 
 
+def library_vectors(profile: Profile, cfg: PodcastCfg, store: Store, rated: list[dict], say=print):
+    """Embeddings of what you already like: Zotero library, key papers, papers you found underrated."""
+    import numpy as np
+
+    from . import zotero
+    from .rank import embed
+    parts = []
+    if cfg.zotero.enabled and (items := zotero.load_library(cfg.zotero, say=say)):
+        parts.append(zotero.library_vectors(items, cfg.filter, store))
+    liked = [p for r in rated if r["rating"] == "under" and (p := store.get_paper(r["id"]))]
+    if known := key_papers(profile, cfg.zotero, say) + liked:
+        parts.append(embed.embed_papers(known, cfg.filter, store))
+    return np.vstack(parts) if parts else None
+
+
 def top10_markdown(episode: str, top: list[TopEntry], papers: dict[str, ScoredPaper]) -> str:
     """Readable digest of the day's 10 best candidates (picked ones first)."""
     lines = [f"# Top 10 — {episode}", "",
@@ -111,8 +129,9 @@ def top10_markdown(episode: str, top: list[TopEntry], papers: dict[str, ScoredPa
         mark = "🎧 **picked**" if t.picked else "not picked"
         src = f"{p.label}" if p else t.id
         link = f" — [link]({p.url})" if p and p.url else ""
+        topic = f" · {t.topic}" if t.topic else ""
         lines += [f"## {i}. {t.title}", "",
-                  f"{mark} · score {t.score:.0f}/10 · {src}{link}", "",
+                  f"{mark} · score {t.score:.0f}/10{topic} · {src}{link}", "",
                   t.summary, "",
                   f"*{'Why chosen' if t.picked else 'Why not chosen'}:* {t.reason or '—'}", ""]
     return "\n".join(lines)
@@ -122,7 +141,7 @@ def script_to_markdown(script: Script) -> str:
     out = [f"# {script.episode_title}", "", script.summary, ""]
     for seg in script.segments:
         out += [f"## {seg.title}" + (f"  ({seg.paper_id})" if seg.paper_id else ""), ""]
-        out += [f"**{t.speaker}:** {display(t.text)}" for t in seg.turns]
+        out += [f"**{t.speaker}:** {t.text}" for t in seg.turns]
         out.append("")
     out.append(f"_{script.word_count()} words_")
     return "\n".join(out)
@@ -186,19 +205,21 @@ def run(profile: Profile, cfg: PodcastCfg, episode: str | None = None,
     if not stage("filter"):
         return ep
 
+    rated = ratings.load(DATA_DIR / "ratings.json")
+
     # 2. Embedding filter ─────────────────────────────────────────────────
     if not (ep / "filtered.json").exists():
         from .rank import embed
-        kp = key_papers(profile, cfg.zotero, say)
-        say(f"[filter] profile from {len(kp)} key papers + interests; "
-            f"scoring {len(papers)} papers with {cfg.filter.embedding_model}")
+        library = library_vectors(profile, cfg, store, rated, say)
+        say(f"[filter] comparing {len(papers)} papers with {0 if library is None else len(library)} "
+            f"papers you know and {len(profile.topics)} topics")
         shown = history.shown_ids(history.load(), cfg.id, episode)
         featured = store.featured_ids(except_episode=episode) | shown
         kp_ids = set(key_paper_ids(profile))
         pool = [p for p in papers if p.id not in featured and p.id.lower() not in kp_ids]
         if skipped := sum(p.id in shown for p in papers):
             say(f"[filter] left out {skipped} paper(s) already shown in earlier episodes")
-        scored = embed.score(pool, profile, kp, cfg.filter, store)[: cfg.filter.keep_top]
+        scored = embed.score(pool, profile, library, cfg.filter, store)
         _write_json(ep / "filtered.json", [p.model_dump() for p in scored])
         say(f"[filter] kept top {len(scored)} (best score {scored[0].score:.3f})" if scored
             else "[filter] nothing left after filtering")
@@ -212,7 +233,7 @@ def run(profile: Profile, cfg: PodcastCfg, episode: str | None = None,
     if not (ep / "ranked.json").exists():
         from .rank import rerank
         say(f"[rerank] {len(filtered)} abstracts → {cfg.rerank.model} (effort {cfg.rerank.effort})")
-        picks, scores, top, res = rerank.rerank(profile, filtered, cfg.rerank)
+        picks, scores, top, res = rerank.rerank(profile, filtered, cfg.rerank, rated)
         _write_json(ep / "ranked.json", {"picks": [p.model_dump() for p in picks], "scores": scores,
                                          "top": [t.model_dump() for t in top]})
         (ep / "top10.md").write_text(top10_markdown(ep.name, top, {p.id: p for p in filtered}))
@@ -234,7 +255,7 @@ def run(profile: Profile, cfg: PodcastCfg, episode: str | None = None,
         tmp.mkdir(exist_ok=True)
         for pk in picks:
             p = by_id[pk.id]
-            text, method = fulltext.get_fulltext(p, cfg.script.max_words_per_paper_input)
+            text, method = fulltext.get_fulltext(p, cfg.script.max_words_per_paper_input, say=say)
             (tmp / f"{p.safe_id}.txt").write_text(text)
             (tmp / f"{p.safe_id}.method").write_text(method)
             detail(f"[fulltext] {p.label}: {method}, {len(text.split())} words")
@@ -274,9 +295,11 @@ def run(profile: Profile, cfg: PodcastCfg, episode: str | None = None,
     # 6. Script ───────────────────────────────────────────────────────────
     if not (ep / "script.json").exists():
         from .script import writer
-        say(f"[script] {cfg.script.model} (effort {cfg.script.effort}), one call per paper, "
+        say(f"[script] {cfg.script.model} (effort {cfg.script.effort}), "
             f"target {cfg.script.target_words} words — this takes a few minutes")
-        script, skipped = writer.write_script(profile, material, cfg.script, episode, say=say)
+        script, skipped = writer.write_script(
+            profile, material, cfg.script, episode, say=say,
+            known=history.known_concepts(history.load(), cfg.id, episode))
         for seg in script.segments:
             if seg.anchor_key:
                 a = next(a for a in anchors_by_id[seg.paper_id] if a.zotero_key == seg.anchor_key)
@@ -289,54 +312,62 @@ def run(profile: Profile, cfg: PodcastCfg, episode: str | None = None,
         if not cfg.script.min_minutes <= est <= cfg.script.max_minutes:
             say(f"[script] WARNING: about {est:.1f} min expected, outside "
                 f"{cfg.script.min_minutes:g}–{cfg.script.max_minutes:g} min")
-    script = Script(**_read_json(ep / "script.json"))
-    covered = {s.paper_id for s in script.segments if s.paper_id}
-    used_anchor: dict[str, dict] = {}
-    for seg in script.segments:
-        for a in anchors_by_id.get(seg.paper_id or "", []):
-            if a.zotero_key == seg.anchor_key or (a.same_paper and seg.paper_id not in used_anchor):
-                used_anchor[seg.paper_id] = a.model_dump(exclude={"abstract", "paper_id"})
-    picks = [pk for pk in picks if pk.id in covered]
-    if not stage("tts"):
-        return ep
-
-    # 7. TTS (resumable: existing clips are kept) ─────────────────────────
-    from .tts import kokoro_tts
-    say(f"[tts] Kokoro, speed {cfg.tts.speed}")
-    clips = kokoro_tts.synthesize_script(
-        script, cfg.script, cfg.tts, ep / "clips", say=say,
-        progress=lambda d, t: say(f"[tts] {d}/{t} turns") if d % 10 == 0 or d == t else None)
-    if not stage("assemble"):
-        return ep
-
-    # 8. Assemble ─────────────────────────────────────────────────────────
-    if not (ep / "episode.mp3").exists():
-        from .audio import assemble
         from .sources.fulltext import coverage
         read = {p.id: coverage(method) for p, _, _, method, _ in material}
         read |= {s.paper_id: "abstract" for s in script.segments if s.paper_id and s.abstract_only}
-        duration = assemble.assemble(script, clips, cfg.tts, cfg.audio, ep / "episode.mp3")
-        if not cfg.script.min_minutes <= duration / 60 <= cfg.script.max_minutes:
-            say(f"[assemble] WARNING: {duration / 60:.1f} min, outside "
-                f"{cfg.script.min_minutes:g}–{cfg.script.max_minutes:g} min")
-        _write_json(ep / "episode.json", {
-            "episode": episode,
-            "podcast": cfg.name,
-            "title": script.episode_title,
-            "summary": script.summary,
-            "duration_s": round(duration, 1),
-            "papers": [{"id": pk.id, "source": by_id[pk.id].source, "title": pk.title,
-                        "why": pk.why, "url": by_id[pk.id].url, "pdf_url": by_id[pk.id].pdf_url,
-                        "authors": by_id[pk.id].authors,
-                        "text_read": read[pk.id],   # full | shortened | abstract
-                        "zotero_anchor": used_anchor.get(pk.id)}
-                       for pk in picks],
-        })
-        store.mark_featured([pk.id for pk in picks], episode)
-        history.save(history.add(history.load(), history.entry(
-            cfg.id, episode, script.episode_title, [pk.model_dump() for pk in picks],
-            _read_json(ep / "ranked.json")["top"])))
-        store.record_episode(episode, script.episode_title, str(ep / "episode.mp3"), duration)
-        say(f"[assemble] episode.mp3 ({duration / 60:.1f} min)")
-        detail(f"[assemble] {ep / 'episode.mp3'}")
+        used_anchor: dict[str, dict] = {}
+        for seg in script.segments:
+            for a in anchors_by_id.get(seg.paper_id or "", []):
+                if a.zotero_key == seg.anchor_key or (a.same_paper and seg.paper_id not in used_anchor):
+                    used_anchor[seg.paper_id] = a.model_dump(exclude={"abstract", "paper_id"})
+        covered = {s.paper_id for s in script.segments if s.paper_id}
+        _write_json(ep / "papers.json", [
+            {"id": pk.id, "source": p.source, "title": pk.title, "why": pk.why, "url": p.url,
+             "pdf_url": p.pdf_url, "authors": p.authors,
+             "text_read": read[pk.id],   # full | shortened | abstract
+             "zotero_anchor": used_anchor.get(pk.id)}
+            for p, pk, *_ in material if pk.id in covered])
+    if stage("tts"):
+        voice(cfg, episode, say=say)
+    if stage("assemble"):
+        finish(cfg, episode, say=say)
     return ep
+
+
+def voice(cfg: PodcastCfg, episode: str, part: int = 1, parts: int = 1, say=print) -> None:
+    """7. Voice the script, or one of `parts` shares of it (on several machines at once)."""
+    from .tts import qwen
+
+    ep = DATA_DIR / "episodes" / episode
+    script = Script(**_read_json(ep / "script.json"))
+    todo = qwen.split(qwen.lines(script), parts)[part - 1]
+    say(f"[tts] Qwen3-TTS ({cfg.tts.method}), part {part}/{parts}: {len(todo)} turns")
+    qwen.synthesize(todo, cfg.tts, cfg.script.hosts, ep / "clips", say=say)
+
+
+def finish(cfg: PodcastCfg, episode: str, say=print) -> None:
+    """8. Join the clips into episode.mp3 and record the episode."""
+    ep = DATA_DIR / "episodes" / episode
+    if (ep / "episode.mp3").exists():
+        return
+    from .audio import assemble
+    from .tts import qwen
+
+    script = Script(**_read_json(ep / "script.json"))
+    papers = _read_json(ep / "papers.json")
+    duration = assemble.assemble(script, qwen.clip_paths(script, ep / "clips"), cfg.tts, cfg.audio,
+                                 ep / "episode.mp3")
+    if not cfg.script.min_minutes <= duration / 60 <= cfg.script.max_minutes:
+        say(f"[assemble] WARNING: {duration / 60:.1f} min, outside "
+            f"{cfg.script.min_minutes:g}–{cfg.script.max_minutes:g} min")
+    _write_json(ep / "episode.json", {
+        "episode": episode, "podcast": cfg.name, "title": script.episode_title,
+        "summary": script.summary, "duration_s": round(duration, 1), "papers": papers})
+    store = Store()
+    store.mark_featured([p["id"] for p in papers], episode)
+    history.save(history.add(history.load(), history.entry(
+        cfg.id, episode, script.episode_title, papers, _read_json(ep / "ranked.json")["top"],
+        [c for s in script.segments for c in s.concepts])))
+    store.record_episode(episode, script.episode_title, str(ep / "episode.mp3"), duration)
+    say(f"[assemble] episode.mp3 ({duration / 60:.1f} min, "
+        f"{script.word_count() / (duration / 60):.0f} words per minute)")

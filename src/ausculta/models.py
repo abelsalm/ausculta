@@ -69,6 +69,7 @@ class TopEntry(BaseModel):
     picked: bool
     summary: str                 # two sentences
     reason: str                  # why chosen / why close but not chosen
+    topic: str | None = None     # the topic of your profile it serves best
 
 
 class Turn(BaseModel):
@@ -85,6 +86,7 @@ class Segment(BaseModel):
     turns: list[Turn]
     anchor_key: str | None = None  # Zotero item the hosts linked this paper to, if any
     abstract_only: bool = False    # written from the abstract (no full text, or refused)
+    concepts: list[str] = Field(default_factory=list)  # notions explained here for the first time
 
 
 class Script(BaseModel):

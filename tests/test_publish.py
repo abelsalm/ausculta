@@ -24,7 +24,7 @@ def _episode(tmp_path, day="2026-12-14"):
                         {"id": "10.1101/x", "url": "https://doi.org/10.1101/x", "source": "biorxiv"}])
     w("script.json", {"episode_title": "T", "summary": "S", "segments": [
         {"title": "Intro", "paper_id": None, "turns": [
-            {"speaker": "Maya", "text": "This *is* about {Tkačik|/tkˈɑʧɪk/}."}]}]})
+            {"speaker": "Maya", "text": "On parle de Tkačik."}]}]})
     return ep
 
 
@@ -40,9 +40,9 @@ def test_entry_matches_app_contract(tmp_path):
                                   "source": "biorxiv"}
 
 
-def test_transcript_drops_markup(tmp_path):
+def test_transcript(tmp_path):
     t = pub.transcript(_episode(tmp_path))
-    assert t["segments"][0]["turns"][0]["text"] == "This is about Tkačik."
+    assert t["segments"][0]["turns"][0]["text"] == "On parle de Tkačik."
 
 
 def test_merge_feed_replaces_and_sorts():

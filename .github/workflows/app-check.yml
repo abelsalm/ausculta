@@ -1,0 +1,23 @@
+# Does the iPhone app compile? (No signing, no install: Xcode on your Mac does that.)
+
+name: app check
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ["ios/**", .github/workflows/app-check.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build for the simulator
+        run: |
+          xcodebuild -version
+          xcodebuild build -quiet -project ios/Ausculta.xcodeproj -scheme Ausculta \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO

@@ -5,6 +5,8 @@ A new episode leaves out
 - the whole top 10 of the other episodes of the same day, so that a second episode made that
   day brings new papers.
 
+It also remembers the notions each episode explained (`concepts`): later episodes only recall them.
+
 The GitHub workflow keeps a copy on the `feed` release; if it is missing, it is rebuilt from
 feed.json, which holds the same information.
 """
@@ -33,10 +35,11 @@ def save(entries: list[dict], path: Path | None = None) -> None:
     path.write_text(json.dumps({"episodes": entries}, indent=1, ensure_ascii=False))
 
 
-def entry(podcast: str, episode: str, title: str, picked: list[dict], top10: list[dict]) -> dict:
+def entry(podcast: str, episode: str, title: str, picked: list[dict], top10: list[dict],
+          concepts: list[str] | None = None) -> dict:
     short = lambda papers: [{"id": p["id"], "title": p["title"]} for p in papers]
     return {"podcast": podcast, "episode": episode, "title": title,
-            "picked": short(picked), "top10": short(top10)}
+            "picked": short(picked), "top10": short(top10), "concepts": concepts or []}
 
 
 def add(entries: list[dict], new: dict) -> list[dict]:
@@ -64,3 +67,12 @@ def shown_ids(entries: list[dict], podcast: str, episode: str) -> set[str]:
         if parse(e["episode"])[0] == day:
             out |= {p["id"] for p in e["top10"]}
     return out
+
+
+def known_concepts(entries: list[dict], podcast: str, episode: str, limit: int = 120) -> list[str]:
+    """Notions explained in earlier episodes, the most recent first."""
+    out: dict[str, None] = {}
+    for e in entries:
+        if e["podcast"] == podcast and parse(e["episode"]) < parse(episode):
+            out.update(dict.fromkeys(e.get("concepts") or []))
+    return list(out)[:limit]

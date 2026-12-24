@@ -40,6 +40,37 @@ interests: |
   Not interested in: general computer vision, 3D point clouds, protein structure design,
   clinical or diagnostic applications.
 
+# The separate things you look for. The filter always lets the best papers of each topic through,
+# and Claude scores every paper on each topic: excellent for ONE topic is enough to rank high.
+# `name` is the label shown in the top 10; `description` is best in English, like the papers.
+topics:
+  - name: Données
+    description: >-
+      New spatial transcriptomics or imaging datasets (MERFISH, Stereo-seq, Xenium, live or 4D)
+      with time courses, many replicates of the same tissue, or perturbations such as injury,
+      regeneration, CRISPR knock-outs, drugs or morphogen manipulation.
+  - name: Information positionnelle
+    description: >-
+      Positional information and positional error: mutual information between gene expression and
+      cell position, precision of patterning, estimators and bounds of mutual information,
+      information theory of gene expression.
+  - name: Morphogenèse
+    description: >-
+      Modelling morphogenesis: physical and mathematical models of tissue development, morphogen
+      gradients, tissue mechanics and scaling, collective cell motion, pattern formation.
+  - name: Décodage de position
+    description: >-
+      Decoding or predicting cell positions from transcriptomes: spatial reconstruction, mapping
+      single cells to space, slice alignment, generative models of tissue organisation.
+  - name: OT et trajectoires
+    description: >-
+      Optimal transport, unbalanced transport and flow matching to infer cell trajectories and
+      dynamics from snapshots, in single-cell or spatial data through time.
+  - name: Domaines spatiaux
+    description: >-
+      Spatial domains, niches, gradients and spatially variable genes in spatial transcriptomics:
+      methods, models and honest benchmarks.
+
 # arXiv categories to follow (https://arxiv.org/category_taxonomy).
 # Chosen from your whole Zotero library (Dec 2026): the categories of its 34 arXiv
 # papers, plus the themes of its 124 journal/conference papers (spatial transcriptomics

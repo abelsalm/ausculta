@@ -4,7 +4,7 @@ import pytest
 
 from ausculta.config import load_podcast, load_profile
 from ausculta.llm import LLMError, LLMResult, RefusalError
-from ausculta.models import Paper, Pick
+from ausculta.models import Paper, Pick, Turn
 from ausculta.script import writer
 
 
@@ -16,7 +16,10 @@ def _paper(i):
 
 
 def _turns(n_words):
-    return [{"speaker": "Maya", "text": " ".join(["word"] * n_words)}]
+    return [{"speaker": "Maya", "text": " ".join(["word"] * n_words), "tone": ""}]
+
+
+PLAN = {"idea": "I", "concepts": [{"name": "Notion", "explanation": "E"}], "example": "X", "doubt": "D"}
 
 
 class FakeCall:
@@ -32,8 +35,12 @@ class FakeCall:
             raise RefusalError(label)
         if label == "script:wrap":
             data = {"episode_title": "T", "summary": "S", "intro": _turns(100), "outro": _turns(100)}
+        elif label.startswith("listen:"):
+            data = {"retold": "R", "unclear": [{"turn": 1, "problem": "P"}]}
+        elif label.startswith("revise:"):
+            data = {"changes": [{"first": 1, "last": 1, "turns": _turns(610)}]}
         else:
-            data = {"title": "Seg", "turns": _turns(600)}
+            data = {"title": "Seg", "turns": _turns(600), "plan": PLAN, "anchor_key": None}
         return LLMResult(data=data, usage={}, duration_s=0.1)
 
 
@@ -49,8 +56,12 @@ def test_all_ok(monkeypatch, cfg):
     monkeypatch.setattr(writer, "call", fake)
     script, skipped = writer.write_script(load_profile(), [_paper(1), _paper(2)], cfg, "d", say=lambda *_: None)
     assert skipped == []
-    assert [s.title for s in script.segments] == ["Intro", "Seg", "Seg", "Outro"]
-    assert [l for l, _ in fake.labels] == ["script:2612.00001", "script:2612.00002", "script:wrap"]
+    assert [s.title for s in script.segments] == ["Intro", "Seg", "Seg", "Conclusion"]
+    assert [l for l, _ in fake.labels] == [
+        "script:2612.00001", "listen:2612.00001", "revise:2612.00001",
+        "script:2612.00002", "listen:2612.00002", "revise:2612.00002", "script:wrap"]
+    assert len(script.segments[1].turns[0].text.split()) == 610      # the correction is used
+    assert script.segments[1].concepts == ["Notion"] and script.segments[2].concepts == []
 
 
 def test_anchor_key_validated(monkeypatch, cfg):
@@ -59,7 +70,7 @@ def test_anchor_key_validated(monkeypatch, cfg):
     class KeyCall(FakeCall):
         def __call__(self, prompt, *, model, label, **kw):
             res = super().__call__(prompt, model=model, label=label, **kw)
-            if label != "script:wrap":
+            if "anchor_key" in res.data:
                 res.data["anchor_key"] = "AAA" if label.endswith("1") else "NOT-A-CANDIDATE"
             return res
 
@@ -102,4 +113,32 @@ def test_roles_alternate_between_papers():
     cfg = load_podcast().script
     a, b = cfg.hosts[0].name, cfg.hosts[1].name
     assert writer.roles(cfg, 1) == (a, b) and writer.roles(cfg, 2) == (b, a)
-    assert f"{b} is the EXPERT" in writer._roles_line(cfg, 2)
+
+
+def test_failed_clarity_check_keeps_the_segment(monkeypatch, cfg):
+    monkeypatch.setattr(writer, "call", FakeCall(refuse={"listen:2612.00001"}))
+    script, _ = writer.write_script(load_profile(), [_paper(1), _paper(2)], cfg, "d", say=lambda *_: None)
+    assert len(script.segments[1].turns[0].text.split()) == 600
+
+
+def test_share_minutes(cfg):
+    share = lambda scores, text=None: [round(m, 1) for m in writer.share_minutes(
+        scores, text or [True] * len(scores), cfg)]
+    assert share([9, 9, 9]) == [6, 6, 6]
+    assert share([9, 7, 5]) == [9, 6, 3]
+    assert share([9, 8, 3]) == [8.2, 6.8, 3]          # never under 3 minutes
+    assert share([9, 9, 9], [True, False, True]) == [7.5, 3, 7.5]   # only an abstract: short
+    assert share([2, 2, 2]) == [6, 6, 6]
+    assert share([8]) == [18]
+
+
+def test_apply_changes():
+    turns = [Turn(speaker="Maya", text=str(i)) for i in range(1, 6)]
+    new = lambda t: [{"speaker": "Leo", "text": t, "tone": ""}]
+    out = writer.apply_changes(turns, [
+        {"first": 2, "last": 3, "turns": new("a") + new("b") + new("c")},
+        {"first": 5, "last": 5, "turns": new("z")},
+        {"first": 3, "last": 4, "turns": new("overlap")},
+        {"first": 0, "last": 1, "turns": new("bad")}, {"first": 1, "last": 9, "turns": new("bad")}])
+    texts = [t.text for t in out]
+    assert texts in (["1", "a", "b", "c", "4", "z"], ["1", "2", "overlap", "z"])

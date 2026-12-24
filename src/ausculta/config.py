@@ -13,8 +13,16 @@ CONFIG_DIR = REPO_ROOT / "config"
 DATA_DIR = REPO_ROOT / "data"
 
 
+class Topic(BaseModel):
+    """One thing you look for. Papers are scored on each topic separately."""
+
+    name: str                       # short label, shown in the app's top 10
+    description: str                # in English, like the papers
+
+
 class Profile(BaseModel):
     interests: str
+    topics: list[Topic] = Field(default_factory=list)
     categories: list[str]                       # arXiv categories
     biorxiv_categories: list[str] = Field(default_factory=list)  # bioRxiv subject areas
     key_papers: list[str] = Field(default_factory=list)
@@ -32,7 +40,9 @@ class FetchCfg(BaseModel):
 class FilterCfg(BaseModel):
     embedding_model: str = "sentence-transformers/allenai-specter"
     max_seq_length: int = 256
-    keep_top: int = 30
+    keep_top: int = 60
+    per_topic: int = 5              # best papers of each topic that always get in
+    neighbours: int = 3             # a paper's score = mean similarity to its closest library papers
     keyword_boost: float = 0.05
     author_boost: float = 0.15
 
@@ -58,10 +68,13 @@ class ScriptCfg(BaseModel):
     refusal_fallback_model: str | None = None  # when the safety classifier refuses a paper
     effort: str = "medium"
     wrap_effort: str = "low"
-    target_minutes: float = 17.5
-    words_per_minute: int = 134
-    min_minutes: float = 15      # a warning is printed outside [min_minutes, max_minutes]
-    max_minutes: float = 20
+    listener_model: str = "claude-haiku-5-5"   # the test listener, who only hears the script
+    target_minutes: float = 20
+    intro_outro_minutes: float = 2
+    min_paper_minutes: float = 3 # the least relevant paper still gets this
+    words_per_minute: int = 150
+    min_minutes: float = 17      # a warning is printed outside [min_minutes, max_minutes]
+    max_minutes: float = 23
     max_words_per_paper_input: int = 16000
     hosts: list[Host]
 

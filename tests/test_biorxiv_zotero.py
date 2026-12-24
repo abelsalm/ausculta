@@ -42,7 +42,7 @@ def test_match_proposes_candidates_and_detects_same_paper(monkeypatch, tmp_path)
     # library vectors: AAA, BBB, CCC ; paper vectors chosen to give known similarities
     lib = np.array([[1, 0, 0], [0, 1, 0], [0, 0, 1]], dtype=np.float32)
     pv = np.array([[0.9, 0.1, 0.95], [0.5, 0.79, 0.0]], dtype=np.float32)
-    monkeypatch.setattr(zotero, "_library_vectors", lambda items, f, s: lib)
+    monkeypatch.setattr(zotero, "library_vectors", lambda items, f, s: lib)
     import ausculta.rank.embed as embed
     monkeypatch.setattr(embed, "embed_papers", lambda ps, f, s=None: pv)
     out = zotero.match(papers, _items(), FilterCfg(), ZoteroCfg(min_similarity=0.8, top_k=3),

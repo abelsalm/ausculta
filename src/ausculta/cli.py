@@ -1,4 +1,4 @@
-"""Command line: `ausculta run | redo | publish | history | voice | usage`."""
+"""Command line: `ausculta run | redo | tts | assemble | publish | history | voice | usage`."""
 
 from __future__ import annotations
 
@@ -68,28 +68,43 @@ def redo(
 
 
 @app.command()
+def tts(
+    episode: str = typer.Option(None, help="Episode id (default: today)."),
+    part: int = typer.Option(1, min=1, help="Which share of the turns to voice (1 to --parts)."),
+    parts: int = typer.Option(1, min=1, help="Number of machines sharing the work."),
+):
+    """Voice the script of an episode (needs script.json only), or a share of it."""
+    if part > parts:
+        raise typer.BadParameter("--part must be between 1 and --parts")
+    pipeline.voice(load_podcast(), episode or date.today().isoformat(), part, parts, say=typer.echo)
+
+
+@app.command()
+def assemble(episode: str = typer.Option(None, help="Episode id (default: today).")):
+    """Join the voiced turns into episode.mp3."""
+    pipeline.finish(load_podcast(), episode or date.today().isoformat(), say=typer.echo)
+
+
+@app.command()
 def voice(
-    text: str = typer.Argument("Welcome back. Today we have three papers, and the first one "
-                               "is about diffusion models for protein backbones."),
-    speed: float = typer.Option(None, help="Override tts.speed."),
+    text: str = typer.Argument("Bonjour, et bienvenue. Aujourd'hui, on parle de la façon dont une cellule "
+                               "sait où elle se trouve dans un tissu."),
+    tone: str = typer.Option("", help="Tone direction, e.g. 'amusée' (tts.method: design)."),
     out: Path = typer.Option(DATA_DIR / "voice_test", help="Output folder."),
 ):
-    """Synthesize a sample with each host's voice, to tune voices and speed."""
+    """Say a text with each host's voice, to tune the voices."""
     import soundfile as sf
 
-    from .tts import kokoro_tts
+    from .tts import qwen
 
     cfg = load_podcast()
-    if speed:
-        cfg.tts.speed = speed
     out.mkdir(parents=True, exist_ok=True)
-    lex = kokoro_tts.load_lexicon()
+    voicer = qwen.Voicer(cfg.tts, cfg.script.hosts)
     for host in cfg.script.hosts:
-        audio = kokoro_tts.synth(kokoro_tts.apply_lexicon(text, lex), host.voice, cfg.tts,
-                                 lang_code=kokoro_tts.host_lang(host, cfg.tts))
-        path = out / f"{host.name}_{host.voice}_{cfg.tts.speed}.wav"
-        sf.write(path, audio, cfg.tts.sample_rate)
-        typer.echo(f"{path}  ({len(audio) / cfg.tts.sample_rate:.1f}s)")
+        audio, sr = voicer.say(host.name, qwen.spoken(text, qwen.load_lexicon()), tone)
+        path = out / f"{host.name}_{cfg.tts.method}.wav"
+        sf.write(path, audio, sr)
+        typer.echo(f"{path}  ({len(audio) / sr:.1f}s)")
 
 
 @app.command()

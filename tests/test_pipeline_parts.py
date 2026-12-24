@@ -8,7 +8,6 @@ from ausculta.config import TtsCfg, load_podcast, load_profile
 from ausculta.models import Script
 from ausculta.rank.rerank import build_prompt
 from ausculta.models import ScoredPaper
-from ausculta.tts.kokoro_tts import apply_lexicon
 
 SCRIPT = Script(
     episode_title="Test episode",
@@ -30,12 +29,6 @@ def test_configs_load():
 
 def test_word_count():
     assert SCRIPT.word_count() == 6
-
-
-def test_lexicon_whole_words_longest_first():
-    lex = {"GNN": "G N N", "GNNs": "G N Ns", "arXiv": "archive"}
-    assert apply_lexicon("GNNs beat a GNN on arXiv.", lex) == "G N Ns beat a G N N on archive."
-    assert apply_lexicon("myGNNx", lex) == "myGNNx"
 
 
 def test_build_waveform_pauses_and_chapters(tmp_path: Path):
@@ -65,4 +58,4 @@ def test_rerank_prompt_numbers_candidates():
               for i in range(1, 4)]
     prompt = build_prompt(load_profile(), papers, 2)
     assert "[1] T1" in prompt and "[3] T3" in prompt
-    assert "pick up to 2" in prompt
+    assert "pick exactly 2" in prompt and "1. Données" in prompt

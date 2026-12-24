@@ -152,7 +152,7 @@ def load_library(cfg: ZoteroCfg, say=print) -> list[ZItem]:
 
 # ── Matching ─────────────────────────────────────────────────────────────────
 
-def _library_vectors(items: list[ZItem], fcfg: FilterCfg, store: Store) -> np.ndarray:
+def library_vectors(items: list[ZItem], fcfg: FilterCfg, store: Store) -> np.ndarray:
     from .rank.embed import embed_texts
 
     key = f"zotero:{fcfg.embedding_model}@{fcfg.max_seq_length}"
@@ -180,8 +180,8 @@ def match(papers: list[Paper], items: list[ZItem], fcfg: FilterCfg, zcfg: Zotero
     from .rank.embed import embed_papers
 
     if not papers or not items:
-        return []
-    lib = _library_vectors(items, fcfg, store)
+        return {}
+    lib = library_vectors(items, fcfg, store)
     sims = embed_papers(papers, fcfg, store) @ lib.T          # (n_papers, n_items)
     out: dict[str, list[Anchor]] = {}
     for p, row in zip(papers, sims):

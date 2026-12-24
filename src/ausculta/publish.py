@@ -5,7 +5,7 @@ The daily GitHub Actions run uploads the MP3 and the files written here to a Git
 reads. The format is the app's contract: ios/Ausculta/Models/Feed.swift (snake_case keys).
 
     entry.json       this episode as it appears in feed.json (+ audio and transcript URLs)
-    transcript.json  the conversation by chapter, speech markup removed
+    transcript.json  the conversation by chapter
     feed.json        all topics (podcasts) and all episodes, newest first
 """
 
@@ -18,7 +18,6 @@ from pathlib import Path
 
 from .config import PodcastCfg
 from .episodes import parse
-from .tts.markup import plain
 
 
 def _read(path: Path):
@@ -34,7 +33,7 @@ def transcript(ep: Path) -> dict:
     script = _read(ep / "script.json")
     return {"segments": [
         {"title": s["title"], "paper_id": s.get("paper_id"),
-         "turns": [{"speaker": t["speaker"], "text": plain(t["text"])} for t in s["turns"]]}
+         "turns": [{"speaker": t["speaker"], "text": t["text"]} for t in s["turns"]]}
         for s in script["segments"]]}
 
 

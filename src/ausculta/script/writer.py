@@ -1,13 +1,23 @@
-"""Stage 3 — write the two-host script from the full text of the picked papers.
+"""Stage 6 — write the two-host script, in French, from the full text of the picked papers.
 
-One call per paper (Sonnet), then one small call for the intro and outro.
+For each paper, in order:
+  1. the writer (Sonnet) makes a teaching plan, then the conversation;
+  2. a test listener (Haiku), who hears only the conversation, retells it and says where they
+     got lost;
+  3. the writer corrects the unclear turns, once.
+Then one small call for the intro and outro.
+
+The time spent on each paper follows its relevance (`share_minutes`). Notions explained in
+earlier episodes are only recalled (`known`, from history.json).
+
 Per-paper calls keep each request small, and isolate safety-classifier false
-positives (possible on biology papers): a refused paper is retried with its
-abstract only, then skipped, and the rest of the episode is still produced.
+positives (possible on biology papers): a refused paper is retried with another model, then
+with its abstract only, then skipped, and the rest of the episode is still produced.
 """
 
 from __future__ import annotations
 
+import json
 import logging
 
 from ..config import Profile, ScriptCfg
@@ -17,64 +27,84 @@ from ..models import Anchor, Paper, Pick, Script, Segment, Turn
 
 log = logging.getLogger(__name__)
 
-INTRO_OUTRO_WORDS = 250
 MIN_FRACTION = 0.4   # a part shorter than this fraction of its target is rejected
+MAX_CONCEPTS = 3
+
+
+def _object(props: dict) -> dict:
+    return {"type": "object", "properties": props, "required": list(props), "additionalProperties": False}
 
 
 def _turns_schema(host_names: list[str]) -> dict:
-    return {
-        "type": "array",
-        "items": {
-            "type": "object",
-            "properties": {
-                "speaker": {"type": "string", "enum": host_names},
-                "text": {"type": "string"},
-                "pace": {"type": "string", "enum": ["slow", "normal", "lively"]},
-            },
-            "required": ["speaker", "text", "pace"],
-            "additionalProperties": False,
-        },
-    }
+    return {"type": "array", "items": _object({
+        "speaker": {"type": "string", "enum": host_names},
+        "text": {"type": "string"}, "tone": {"type": "string"}})}
 
 
 def segment_schema(host_names: list[str]) -> dict:
-    return {
-        "type": "object",
-        "properties": {"title": {"type": "string"}, "turns": _turns_schema(host_names),
-                       "anchor_key": {"type": ["string", "null"]}},
-        "required": ["title", "turns", "anchor_key"],
-        "additionalProperties": False,
-    }
+    text = {"type": "string"}
+    return _object({
+        "plan": _object({"idea": text,
+                         "concepts": {"type": "array", "maxItems": MAX_CONCEPTS,
+                                      "items": _object({"name": text, "explanation": text})},
+                         "example": text, "doubt": text}),
+        "title": text, "turns": _turns_schema(host_names),
+        "anchor_key": {"type": ["string", "null"]}})
 
 
 def wrap_schema(host_names: list[str]) -> dict:
-    return {
-        "type": "object",
-        "properties": {
-            "episode_title": {"type": "string"},
-            "summary": {"type": "string"},
-            "intro": _turns_schema(host_names),
-            "outro": _turns_schema(host_names),
-        },
-        "required": ["episode_title", "summary", "intro", "outro"],
-        "additionalProperties": False,
-    }
+    return _object({"episode_title": {"type": "string"}, "summary": {"type": "string"},
+                    "intro": _turns_schema(host_names), "outro": _turns_schema(host_names)})
 
 
-def _hosts_line(cfg: ScriptCfg) -> str:
-    return f"Lead host: {cfg.hosts[0].name}. Second host: {cfg.hosts[1].name}."
+LISTENER_SCHEMA = _object({
+    "retold": {"type": "string"},
+    "unclear": {"type": "array", "items": _object({"turn": {"type": "integer"},
+                                                   "problem": {"type": "string"}})}})
 
+
+def revise_schema(host_names: list[str]) -> dict:
+    return _object({"changes": {"type": "array", "items": _object({
+        "first": {"type": "integer"}, "last": {"type": "integer"},
+        "turns": _turns_schema(host_names)})}})
+
+
+# ── Time per paper ───────────────────────────────────────────────────────────
+
+def share_minutes(scores: list[float], has_text: list[bool], cfg: ScriptCfg) -> list[float]:
+    """Minutes for each paper: equal when equally relevant, more for the most relevant.
+
+    The share grows with (score − 3): 9/9/9 → 6/6/6 min and 9/7/5 → 9/6/3 min for 18 min. No
+    paper goes under `min_paper_minutes`; one read only from its abstract stays at it, since a
+    longer segment would have to invent.
+    """
+    low = cfg.min_paper_minutes
+    minutes = [low] * len(scores)
+    free = {i for i, t in enumerate(has_text) if t}
+    total = cfg.target_minutes - cfg.intro_outro_minutes
+    while free:
+        room = total - low * (len(scores) - len(free))
+        weight = {i: max(scores[i] - 3, 0.5) for i in free}
+        share = {i: room * w / sum(weight.values()) for i, w in weight.items()}
+        short = {i for i in free if share[i] < low}
+        if not short or len(short) == len(free):
+            for i in free:
+                minutes[i] = max(share[i], low)
+            break
+        free -= short       # these get the minimum; the rest is shared again
+    return minutes
+
+
+# ── Prompts ──────────────────────────────────────────────────────────────────
 
 def roles(cfg: ScriptCfg, index: int) -> tuple[str, str]:
-    """(expert, questioner) for paper `index` (1-based): the hosts alternate."""
+    """(who explains, who doubts) for paper `index` (1-based): the hosts alternate."""
     a, b = cfg.hosts[0].name, cfg.hosts[1].name
     return (a, b) if index % 2 == 1 else (b, a)
 
 
-def _roles_line(cfg: ScriptCfg, index: int) -> str:
-    expert, asker = roles(cfg, index)
-    return (f"Roles for this paper: {expert} is the EXPERT and {asker} is the QUESTIONER "
-            f"(see the style guide). {asker} opens with the transition and hands over to {expert}.")
+def _hosts_lines(cfg: ScriptCfg) -> list[str]:
+    return ["# The hosts", *(f"- {h.name}: {h.role}" for h in cfg.hosts)]
 
 
 def anchor_lines(anchors: list[Anchor]) -> list[str]:
@@ -84,8 +114,7 @@ def anchor_lines(anchors: list[Anchor]) -> list[str]:
     lines = ["", "# Candidate anchors from the listener's Zotero library"]
     same = [a for a in anchors if a.same_paper]
     if same:
-        lines.append("This exact paper is already in the listener's library: say so briefly "
-                     "(\"you already have this one in your library\").")
+        lines.append("This exact paper is already in the listener's library: say so briefly.")
     others = [a for a in anchors if not a.same_paper]
     if others:
         lines.append("Papers from the listener's library that may relate to this one:")
@@ -96,8 +125,8 @@ def anchor_lines(anchors: list[Anchor]) -> list[str]:
         lines.append(
             "If, and only if, one of them is genuinely connected (same question, same method, "
             "a result that confirms or contradicts it), pick the best one: have a host mention it "
-            "in one or two turns as an anchor (\"this connects to the <first author> paper in your "
-            "library on …\"), saying concretely what links or contrasts the two, and set "
+            "in one or two turns (« ça rejoint le papier de <first author> que tu as dans ta "
+            "bibliothèque »), saying concretely what links or contrasts the two, and set "
             "`anchor_key` to its key. If the links are superficial, mention none and set "
             "`anchor_key` to null.")
     else:
@@ -106,17 +135,28 @@ def anchor_lines(anchors: list[Anchor]) -> list[str]:
 
 
 def segment_prompt(profile: Profile, paper: Paper, pick: Pick, text: str, method: str,
-                   index: int, total: int, previous_title: str | None, words: int,
-                   cfg: ScriptCfg, anchors: list[Anchor] | None = None) -> str:
-    position = (f"This is paper {index} of {total}." +
-                (f" The previous segment was about: \"{previous_title}\"." if previous_title
-                 else " It comes right after the intro."))
+                   index: int, total: int, previous: Segment | None, words: int,
+                   cfg: ScriptCfg, anchors: list[Anchor] | None = None,
+                   known: list[str] | None = None) -> str:
+    explains, doubts = roles(cfg, index)
     lines = [
         "# Task",
-        f"Write the segment about the paper below. {position}",
-        _roles_line(cfg, index),
+        f"Write the segment about the paper below. This is paper {index} of {total}.",
+        f"{explains} EXPLAINS this paper; {doubts} is the SCEPTIC.",
         f"Length: about {words} words.",
-        "`title`: a short spoken-style chapter title for this paper.",
+        "`title`: a short spoken-style chapter title, in French.",
+        "",
+        *_hosts_lines(cfg),
+        "",
+    ]
+    if previous:
+        lines += [f"# End of the previous segment (\"{previous.title}\"), to continue from",
+                  *(f"{t.speaker}: {t.text}" for t in previous.turns[-3:]), ""]
+    else:
+        lines += ["This segment comes right after the intro, which has greeted the listener.", ""]
+    lines += [
+        "# Notions already explained to the listener in earlier episodes",
+        "; ".join(known) if known else "None yet.",
         "",
         "# The listener",
         profile.interests.strip(),
@@ -145,14 +185,20 @@ def spoken_date(episode: str) -> str:
 
 def wrap_prompt(profile: Profile, segments: list[Segment], episode_date: str,
                 cfg: ScriptCfg, skipped: list[Pick]) -> str:
+    words = int(cfg.intro_outro_minutes * cfg.words_per_minute)
     lines = [
         "# Task",
         "Write the intro and the outro of the episode whose paper segments are below.",
-        _hosts_line(cfg),
+        f"{cfg.hosts[0].name} opens the episode.",
         f"Episode date: {spoken_date(episode_date)}.",
-        f"Intro: greet, name today's papers in one line each (about {INTRO_OUTRO_WORDS * 3 // 5} words).",
-        f"Outro: one-sentence takeaway per paper, then sign off (about {INTRO_OUTRO_WORDS * 2 // 5} words).",
-        "`episode_title`: a short title for the episode. `summary`: 2–3 sentences of show notes.",
+        f"Intro (about {words * 3 // 5} words): a hook taken from the most striking thing of the "
+        "episode, a quick hello with the hosts' names, then what is coming, as someone would tell "
+        "it to a friend. No list.",
+        f"Outro (about {words * 2 // 5} words): what is worth keeping from today, in the hosts' own "
+        "words, then a short goodbye.",
+        "`episode_title`: a short title in French. `summary`: 2–3 sentences of show notes in French.",
+        "",
+        *_hosts_lines(cfg),
         "",
         "# The listener",
         profile.interests.strip(),
@@ -161,60 +207,115 @@ def wrap_prompt(profile: Profile, segments: list[Segment], episode_date: str,
     ]
     for i, seg in enumerate(segments, 1):
         lines.append(f"\n## Segment {i}: {seg.title}")
-        lines += [f"{t.speaker}: {t.plain}" for t in seg.turns]
+        lines += [f"{t.speaker}: {t.text}" for t in seg.turns]
     if skipped:
         lines += ["", "(Do not mention papers other than those above.)"]
     return "\n".join(lines)
 
 
 def _words(turns: list[Turn]) -> int:
-    return sum(len(t.plain.split()) for t in turns)
+    return sum(len(t.text.split()) for t in turns)
 
+
+def _numbered(turns: list[Turn]) -> list[str]:
+    return [f"[{i}] {t.speaker}: {t.text}" + (f"  (tone: {t.tone})" if t.tone else "")
+            for i, t in enumerate(turns, 1)]
+
+
+# ── Test listener and corrections ────────────────────────────────────────────
+
+def apply_changes(turns: list[Turn], changes: list[dict]) -> list[Turn]:
+    """Replace the turns first…last (1-based) of each change; invalid or overlapping ones are left out."""
+    out, limit = list(turns), len(turns) + 1
+    for c in sorted(changes, key=lambda c: c["first"], reverse=True):
+        first, last = c["first"], c["last"]
+        if 1 <= first <= last < limit and c["turns"]:
+            out[first - 1: last] = [Turn(**t) for t in c["turns"]]
+            limit = first
+    return out
+
+
+def check_clarity(seg: Segment, plan: dict, paper: Paper, cfg: ScriptCfg, say=print) -> Segment:
+    """One round of test listening and corrections. The segment is kept as it is on any failure."""
+    try:
+        heard = call("\n".join(_numbered(seg.turns)), model=cfg.listener_model, effort="low",
+                     schema=LISTENER_SCHEMA, system_prompt=load_prompt("listener"),
+                     label=f"listen:{paper.id}").data
+        prompt = "\n".join([
+            "# Plan", json.dumps(plan, ensure_ascii=False, indent=1),
+            "", "# Abstract of the paper", paper.abstract,
+            "", "# Turns", *_numbered(seg.turns),
+            "", "# The listener's report", f"Retold: {heard['retold']}", "Unclear:",
+            *([f"- turn {u['turn']}: {u['problem']}" for u in heard["unclear"][:5]] or ["- nothing"])])
+        changes = call(prompt, model=cfg.model, effort=cfg.wrap_effort,
+                       fallback_model=cfg.fallback_model, schema=revise_schema([h.name for h in cfg.hosts]),
+                       system_prompt=load_prompt("revise"), label=f"revise:{paper.id}").data["changes"]
+        turns = apply_changes(seg.turns, changes)
+        if not 0.8 <= _words(turns) / _words(seg.turns) <= 1.3:
+            say("[script] corrections changed the length too much; not used")
+            return seg
+        say(f"[script] test listener: {len(heard['unclear'])} unclear place(s), {len(changes)} correction(s)")
+        return seg.model_copy(update={"turns": turns})
+    except (LLMError, KeyError) as e:
+        say(f"[script] WARNING: clarity check skipped ({type(e).__name__})")
+        return seg
+
+
+# ── Writing ──────────────────────────────────────────────────────────────────
 
 def _write_segment(profile, paper, pick, text, method, i, n, prev, words, cfg,
                    model: str | None = None, tag: str = "",
-                   anchors: list[Anchor] | None = None) -> Segment:
+                   anchors: list[Anchor] | None = None,
+                   known: list[str] | None = None) -> tuple[Segment, dict]:
     hosts = [h.name for h in cfg.hosts]
     model = model or cfg.model
-    res = call(segment_prompt(profile, paper, pick, text, method, i, n, prev, words, cfg, anchors),
+    res = call(segment_prompt(profile, paper, pick, text, method, i, n, prev, words, cfg, anchors, known),
                model=model, effort=cfg.effort,
                fallback_model=cfg.fallback_model if model == cfg.model else None,
                schema=segment_schema(hosts), system_prompt=load_prompt("script"),
                label=f"script:{paper.id}{tag}")
+    plan = res.data["plan"]
     valid = {a.zotero_key for a in anchors or [] if not a.same_paper}
     key = res.data.get("anchor_key")
+    already = {k.lower() for k in known or []}
     seg = Segment(title=res.data["title"], paper_id=paper.id,
                   turns=[Turn(**t) for t in res.data["turns"]],
                   anchor_key=key if key in valid else None,
-                  abstract_only=not text)
-    target = words if text else words // 2
-    if _words(seg.turns) < MIN_FRACTION * target:
+                  abstract_only=not text,
+                  concepts=[c["name"] for c in plan["concepts"][:MAX_CONCEPTS]
+                            if c["name"].lower() not in already])
+    if _words(seg.turns) < MIN_FRACTION * words:
         raise LLMError(f"segment for {paper.id} too short ({_words(seg.turns)} words)")
-    return seg
+    return seg, plan
 
 
 def write_script(profile: Profile, papers: list[tuple[Paper, Pick, str, str, list[Anchor]]],
-                 cfg: ScriptCfg, episode_date: str, say=print) -> tuple[Script, list[Pick]]:
+                 cfg: ScriptCfg, episode_date: str, say=print,
+                 known: list[str] | None = None) -> tuple[Script, list[Pick]]:
     """Return (script, skipped_picks)."""
     n = len(papers)
-    per_paper = max(300, (cfg.target_words - INTRO_OUTRO_WORDS) // n)
+    minutes = share_minutes([p[1].relevance for p in papers], [bool(p[2]) for p in papers], cfg)
+    say("[script] minutes per paper: " + " / ".join(f"{m:.1f}" for m in minutes))
+    short = int(cfg.min_paper_minutes * cfg.words_per_minute)
+    known = list(known or [])
     segments: list[Segment] = []
     skipped: list[Pick] = []
     for i, (paper, pick, text, method, anchors) in enumerate(papers, 1):
-        prev = segments[-1].title if segments else None
+        prev = segments[-1] if segments else None
         k = len(segments) + 1
+        words = int(minutes[i - 1] * cfg.words_per_minute)
         # Attempts, in order: full text with the main model; full text with the
         # refusal-fallback model; abstract only with the main model; then skip.
-        attempts = [(text, method, per_paper, None, "")]
+        attempts = [(text, method, words, None, "")]
         if cfg.refusal_fallback_model:
-            attempts.append((text, method, per_paper, cfg.refusal_fallback_model, ":fallback"))
+            attempts.append((text, method, words, cfg.refusal_fallback_model, ":fallback"))
         if text:
-            attempts.append(("", "abstract-only", per_paper // 2, None, ":abstract"))
+            attempts.append(("", "abstract-only", short, None, ":abstract"))
         seg = None
         for a_text, a_method, a_words, a_model, tag in attempts:
             try:
-                seg = _write_segment(profile, paper, pick, a_text, a_method, k, n, prev,
-                                     a_words, cfg, model=a_model, tag=tag, anchors=anchors)
+                seg, plan = _write_segment(profile, paper, pick, a_text, a_method, k, n, prev, a_words,
+                                           cfg, model=a_model, tag=tag, anchors=anchors, known=known)
                 if tag:
                     say(f"[script] paper {i}/{n}: succeeded with attempt '{tag[1:]}'")
                 break
@@ -225,6 +326,8 @@ def write_script(profile: Profile, papers: list[tuple[Paper, Pick, str, str, lis
             say(f"[script] paper {i}/{n}: every attempt refused; skipping this paper")
             skipped.append(pick)
             continue
+        seg = check_clarity(seg, plan, paper, cfg, say)
+        known = seg.concepts + known
         segments.append(seg)
         say(f"[script] segment {i}/{n}: {_words(seg.turns)} words")
     if not segments:
@@ -240,7 +343,7 @@ def write_script(profile: Profile, papers: list[tuple[Paper, Pick, str, str, lis
         summary=d["summary"],
         segments=[Segment(title="Intro", turns=[Turn(**t) for t in d["intro"]]),
                   *segments,
-                  Segment(title="Outro", turns=[Turn(**t) for t in d["outro"]])],
+                  Segment(title="Conclusion", turns=[Turn(**t) for t in d["outro"]])],
     )
     words = script.word_count()
     if not 0.75 * cfg.target_words <= words <= 1.3 * cfg.target_words:
