@@ -11,7 +11,7 @@
 # published for the iOS app: a GitHub Release per episode (episode-<podcast id>-<date>:
 # MP3 + transcript) and feed.json on the rolling `feed` release (read by the app).
 #
-# Four jobs: `plan` (which episode), `write` (choose the papers, write the script), `voice` (8 machines
+# Four jobs: `plan` (which episode), `write` (choose the papers, write the script), `voice` (12 machines
 # share the turns, the speech model being slow on CPU) and `episode` (assemble, publish, notify).
 # The app shows the progress from these names (Generator.swift): keep them in sync.
 #
@@ -210,7 +210,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     env:
       EPISODE: ${{ needs.plan.outputs.episode }}
     steps:

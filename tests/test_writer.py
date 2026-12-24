@@ -127,7 +127,8 @@ def test_share_minutes(cfg):
     assert share([9, 9, 9]) == [6, 6, 6]
     assert share([9, 7, 5]) == [9, 6, 3]
     assert share([9, 8, 3]) == [8.2, 6.8, 3]          # never under 3 minutes
-    assert share([9, 9, 9], [True, False, True]) == [7.5, 3, 7.5]   # only an abstract: short
+    assert share([9, 9, 9], [True, False, True]) == [6.8, 4.5, 6.8]   # only an abstract: short
+    assert share([8, 6, 6], [False, False, True]) == [4.5, 4.5, 9]
     assert share([2, 2, 2]) == [6, 6, 6]
     assert share([8]) == [18]
 

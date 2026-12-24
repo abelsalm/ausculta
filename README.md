@@ -98,7 +98,7 @@ Zotero is closed); `zotero.enabled: false` turns anchors off.
  bioRxiv ┴► fetch ──► filter ──► rerank ──► fulltext ──► anchor ──► script ──► tts ──► assemble ──► publish
           ~400–900    local       Claude      HTML/PDF    local       Claude    Qwen3    ffmpeg      GitHub
            papers   embeddings    Haiku                  embeddings  Sonnet +   (CPU,    MP3 +       Releases
-                      → 60         → 3                   → ≤3 cand.   Haiku    8 jobs)   chapters    → app
+                      → 60         → 3                   → ≤3 cand.   Haiku    12 jobs)  chapters    → app
 ```
 
 1. **fetch**: today's arXiv announcements for your categories (RSS; when empty, e.g. on weekends,
@@ -116,18 +116,19 @@ Zotero is closed); `zotero.enabled: false` turns anchors off.
    references, page banners and line numbers. Above 16,000 words the supplement is cut first, then
    the methods; the results, discussion and data availability are kept. If a paper can't be
    downloaded after several minutes of tries (the log says why), its abstract is used, its segment
-   is short, and the hosts say so. The app shows which one it was.
+   is shorter, and the hosts say so. The app shows which one it was.
 5. **anchor**: up to 3 close papers of your Zotero library are proposed per pick; the script
    writer, who reads the full paper, keeps at most one genuine link.
 6. **script**, in French. 20 minutes are shared by relevance: scores 9/9/9 give 6/6/6 minutes,
-   9/7/5 give 9/6/3. For each paper Claude Sonnet first makes a teaching plan (one idea, at most 3
+   9/7/5 give 9/6/3 (at most 4.5 for a paper read only from its abstract). For each paper Claude Sonnet first makes a teaching plan (one idea, at most 3
    notions, one concrete example, one doubt), then the conversation: one host explains, the other
    is a sceptic, and they swap. A *test listener* (Claude Haiku), who hears only the conversation,
    retells it and says where they got lost; the unclear turns are then rewritten, once. Notions
    explained in an earlier episode are only recalled.
 7. **tts**: Qwen3-TTS 1.7B voices each turn, with an optional light tone direction. The hosts'
    voices are described in words (`method: design`) or copied from one sample each (`clone`). It
-   is slow on CPU, so 8 machines share the turns. A clip of absurd length is made again.
+   is slow on CPU, so 12 machines share the turns. A clip of absurd length, or whose pitch is not
+   the host's, is made again.
 8. **assemble**: pauses that depend on context, hosts panned left/right, a generated background
    (room tone, soft noise, a crackling fire), compression, light reverb, −16 LUFS, stereo MP3 with
    one chapter per paper.
@@ -233,7 +234,7 @@ Every stage writes to `data/episodes/<episode>/` and is **skipped if its output 
 ```
 ausculta/
 ├── .github/
-│   ├── workflows/          daily.yml (plan → write → voice ×8 → episode), ratings.yml (saves the
+│   ├── workflows/          daily.yml (plan → write → voice ×12 → episode), ratings.yml (saves the
 │   │                       app's ratings), voice-test.yml, app-check.yml (compiles the app).
 │   ├── scripts/            get-feed.sh (downloads the published feed, history and ratings),
 │   │                       voice_test.py (the two voice methods on a short scene).
@@ -293,7 +294,7 @@ ausculta/
   `script.refusal_fallback_model`, then with its abstract only, then skipped; the episode is
   still made.
 - **CPU speed**: embedding ~300 new papers takes ~2 min the first time (then cached). Speech is
-  several times slower than real time on GitHub's runners, hence the 8 parallel jobs.
+  several times slower than real time on GitHub's runners, hence the 12 parallel jobs.
 - **SPECTER separates topics poorly** (it sees "spatial biology", not the precise question): the
   topic lists of the filter are a safety net, the reranker does the real sorting by topic.
 - **Zotero anchors**: with SPECTER, a random paper's nearest library paper already has cosine

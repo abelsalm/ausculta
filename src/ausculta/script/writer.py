@@ -74,25 +74,23 @@ def revise_schema(host_names: list[str]) -> dict:
 def share_minutes(scores: list[float], has_text: list[bool], cfg: ScriptCfg) -> list[float]:
     """Minutes for each paper: equal when equally relevant, more for the most relevant.
 
-    The share grows with (score − 3): 9/9/9 → 6/6/6 min and 9/7/5 → 9/6/3 min for 18 min. No
-    paper goes under `min_paper_minutes`; one read only from its abstract stays at it, since a
-    longer segment would have to invent.
+    The share grows with (score − 3): 9/9/9 → 6/6/6 min and 9/7/5 → 9/6/3 min for 18 min. Each
+    paper stays between `min_paper_minutes` and `max_paper_minutes` (`max_abstract_minutes` when
+    only its abstract was read), even if the episode is then a little shorter.
     """
     low = cfg.min_paper_minutes
-    minutes = [low] * len(scores)
-    free = {i for i, t in enumerate(has_text) if t}
-    total = cfg.target_minutes - cfg.intro_outro_minutes
-    while free:
-        room = total - low * (len(scores) - len(free))
-        weight = {i: max(scores[i] - 3, 0.5) for i in free}
-        share = {i: room * w / sum(weight.values()) for i, w in weight.items()}
-        short = {i for i in free if share[i] < low}
-        if not short or len(short) == len(free):
-            for i in free:
-                minutes[i] = max(share[i], low)
-            break
-        free -= short       # these get the minimum; the rest is shared again
-    return minutes
+    high = [cfg.max_paper_minutes if t else cfg.max_abstract_minutes for t in has_text]
+    if len(scores) == 1 and has_text[0]:
+        high = [cfg.target_minutes]
+    weight = [max(s - 3, 0.5) for s in scores]
+    room = cfg.target_minutes - cfg.intro_outro_minutes
+    # minutes = weight × rate, kept between the limits; look for the rate that fills the episode.
+    share = lambda rate: [min(max(w * rate, low), h) for w, h in zip(weight, high)]
+    lo, hi = 0.0, 2 * max(high) / min(weight)
+    for _ in range(50):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if sum(share(mid)) < room else (lo, mid)
+    return share(hi)
 
 
 # ── Prompts ──────────────────────────────────────────────────────────────────

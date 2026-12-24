@@ -75,6 +75,8 @@ class ScriptCfg(BaseModel):
     target_minutes: float = 20
     intro_outro_minutes: float = 2
     min_paper_minutes: float = 3 # the least relevant paper still gets this
+    max_paper_minutes: float = 9 # longer, a segment piles up details
+    max_abstract_minutes: float = 4.5   # when only the abstract could be read
     words_per_minute: int = 150
     min_minutes: float = 17      # a warning is printed outside [min_minutes, max_minutes]
     max_minutes: float = 23

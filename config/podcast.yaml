@@ -62,6 +62,8 @@ script:
   target_minutes: 20    # shared between the papers by relevance (9/9/9 → 6 min each, 9/7/5 → 9/6/3)
   intro_outro_minutes: 2
   min_paper_minutes: 3
+  max_paper_minutes: 9
+  max_abstract_minutes: 4.5   # when only the abstract could be read: more would be invented
   words_per_minute: 150 # spoken rate incl. pauses: target words = minutes × this
   min_minutes: 17       # warning if the episode ends up outside this range
   max_minutes: 23
