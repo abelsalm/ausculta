@@ -10,7 +10,7 @@
 
 Every morning, **ausculta** reads the new arXiv and bioRxiv papers in your field, picks the 3
 that matter most *to you*, links them to papers of your own Zotero library, and turns them into a
-20-minute conversation in French between two hosts, with more time for the most relevant paper. You
+20-minute conversation in French between three hosts, with more time for the most relevant paper. You
 listen in an iPhone app that also shows why each paper was picked, its links, the day's top 10
 and the transcript.
 
@@ -189,7 +189,7 @@ ausculta run --mode api --lookback 4   # force the arXiv API over the last 4 day
 ausculta redo script              # redo the script (and tts + assemble) for today
 ausculta tts --part 1 --parts 8   # voice a share of the script (several machines)
 ausculta assemble                 # join the clips into episode.mp3
-ausculta voice "Un texte"         # hear both hosts' voices
+ausculta voice "Un texte"         # hear the hosts' voices
 ausculta publish --base-url URL --feed feed.json   # app files of an episode + add it to feed.json (CI)
 ausculta history                  # how many papers were already shown (left out of new episodes)
 ausculta usage                    # Claude token usage so far
@@ -215,7 +215,7 @@ Every stage writes to `data/episodes/<episode>/` and is **skipped if its output 
 - The embedding model, pip packages and the state (papers already featured, embedding cache, key
   papers, Zotero snapshot) are kept between runs with the Actions cache.
 - Artifacts of a public repo are public: the papers' texts are never put in them.
-- *voice test* workflow: a short scene with each voice description listed in `voice_test.py`, on the `voice-test` release.
+- *voice test* workflow: three sets of voices for the hosts (one sample each) and a short scene with each, on the `voice-test` release.
 - *Trial episode*: on a branch other than main, push a change to `.github/trial`. The episode goes
   to the `trial` release and not to the app.
 - *app check* workflow: checks that the iPhone app compiles.

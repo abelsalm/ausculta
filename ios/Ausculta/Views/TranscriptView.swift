@@ -54,14 +54,19 @@ struct TranscriptView: View {
                 }
             }
             ForEach(Array(segment.turns.enumerated()), id: \.offset) { _, turn in
-                TurnRow(turn: turn, isFirstHost: turn.speaker == firstSpeaker)
+                TurnRow(turn: turn, host: speakers.firstIndex(of: turn.speaker) ?? 0)
             }
         }
         .padding(16)
         .inkCard(blob: index.isMultiple(of: 2) ? .blush : .leaf)
     }
 
-    private var firstSpeaker: String? { transcript?.segments.first?.turns.first?.speaker }
+    /// The hosts, in the order they first speak.
+    private var speakers: [String] {
+        (transcript?.segments ?? []).flatMap(\.turns).map(\.speaker).reduce(into: []) {
+            if !$0.contains($1) { $0.append($1) }
+        }
+    }
 
     private func chapter(for segment: Transcript.Segment, index: Int) -> Chapter? {
         let chapters = episode.allChapters
@@ -72,14 +77,17 @@ struct TranscriptView: View {
 
 struct TurnRow: View {
     let turn: Transcript.Turn
-    let isFirstHost: Bool
+    /// 0, 1 or 2: each host has a colour.
+    let host: Int
+
+    private static let colors: [Color] = [.leafDeep, .plum, .ink]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(turn.speaker)
                 .font(.caption.weight(.heavy))
                 .textCase(.uppercase)
-                .foregroundStyle(isFirstHost ? Color.leafDeep : Color.plum)
+                .foregroundStyle(Self.colors[host % Self.colors.count])
             Text(turn.text)
                 .font(.callout)
                 .foregroundStyle(Color.ink)

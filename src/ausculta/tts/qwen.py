@@ -166,6 +166,14 @@ class Voicer:
                 self.prompts[h.name] = self.model.create_voice_clone_prompt(
                     ref_audio=str(REPO_ROOT / h.sample), ref_text=h.sample_text)
 
+    def likeness(self, host: str, audio: np.ndarray, sr: int) -> float:
+        """How much a clip sounds like the host's sample: cosine similarity of the two voice
+        fingerprints computed by the clone model (1 = same voice)."""
+        print_ = lambda p: p[0].ref_spk_embedding.flatten().float()
+        clip = self.model.create_voice_clone_prompt(ref_audio=(audio, sr), x_vector_only_mode=True)
+        return float(self.torch.nn.functional.cosine_similarity(
+            print_(clip), print_(self.prompts[host]), dim=0))
+
     def instruct(self, host: str, tone: str) -> str:
         base = f"{self.hosts[host].voice} {self.cfg.style}"
         return f"{base} {self.cfg.tone_template.format(tone=tone)}" if tone else base
@@ -198,8 +206,10 @@ class Voicer:
             audio, sr = self._once(host, text, tone, seed + attempt)
             hz = median_pitch(audio, sr) if pitch else None
             someone_else = hz is not None and not pitch[0] <= hz <= pitch[1]
+            if self.cfg.method == "clone" and self.cfg.min_likeness and len(audio) > 1.5 * sr:
+                someone_else |= self.likeness(host, audio, sr) < self.cfg.min_likeness
             odd = not plausible(len(audio) / sr, text)
-            off = max(pitch[0] - hz, hz - pitch[1]) if someone_else else 0.0
+            off = max(pitch[0] - hz, hz - pitch[1], 0.0) if hz is not None else 0.0
             rank = (someone_else + odd, off, abs(len(audio) / sr - expected_s(text)))
             if best is None or rank < best[0]:
                 best = (rank, audio, sr)

@@ -23,7 +23,7 @@ SCRIPT = Script(
 def test_configs_load():
     assert load_profile().categories
     cfg = load_podcast()
-    assert len(cfg.script.hosts) == 2
+    assert len(cfg.script.hosts) == 3
     assert cfg.script.target_words == int(cfg.script.target_minutes * cfg.script.words_per_minute)
 
 

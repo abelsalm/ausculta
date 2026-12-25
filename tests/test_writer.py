@@ -108,11 +108,13 @@ def test_everything_refused_raises(monkeypatch, cfg):
         writer.write_script(load_profile(), [_paper(1)], cfg, "d", say=lambda *_: None)
 
 
-def test_roles_alternate_between_papers():
+def test_hosts_take_turns_between_papers():
     from ausculta.config import load_podcast
     cfg = load_podcast().script
-    a, b = cfg.hosts[0].name, cfg.hosts[1].name
-    assert writer.roles(cfg, 1) == (a, b) and writer.roles(cfg, 2) == (b, a)
+    a, b, c = (h.name for h in cfg.hosts)
+    assert [writer.roles(cfg, i) for i in (1, 2, 3, 4)] == [[a, b, c], [b, c, a], [c, a, b], [a, b, c]]
+    cfg.hosts = cfg.hosts[:2]
+    assert [writer.roles(cfg, i) for i in (1, 2)] == [[a, b], [b, a]]
 
 
 def test_failed_clarity_check_keeps_the_segment(monkeypatch, cfg):

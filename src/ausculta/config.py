@@ -93,6 +93,7 @@ class TtsCfg(BaseModel):
     method: Literal["design", "clone"] = "design"    # see tts/qwen.py
     design_model: str = "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign"
     clone_model: str = "Qwen/Qwen3-TTS-12Hz-1.7B-Base"
+    min_likeness: float = 0.0       # clone: a passage less like the sample (cosine) is made again
     language: str = "French"
     style: str = ""                 # added to every voice description
     tone_template: str = "{tone}"   # how a turn's tone direction is phrased

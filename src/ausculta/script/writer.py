@@ -95,10 +95,12 @@ def share_minutes(scores: list[float], has_text: list[bool], cfg: ScriptCfg) -> 
 
 # ── Prompts ──────────────────────────────────────────────────────────────────
 
-def roles(cfg: ScriptCfg, index: int) -> tuple[str, str]:
-    """(who explains, who doubts) for paper `index` (1-based): the hosts alternate."""
-    a, b = cfg.hosts[0].name, cfg.hosts[1].name
-    return (a, b) if index % 2 == 1 else (b, a)
+def roles(cfg: ScriptCfg, index: int) -> list[str]:
+    """Who explains, who doubts, and (with three hosts) who asks the simple questions, for paper
+    `index` (1-based): the hosts take turns."""
+    names = [h.name for h in cfg.hosts]
+    k = (index - 1) % len(names)
+    return names[k:] + names[:k]
 
 
 def _hosts_lines(cfg: ScriptCfg) -> list[str]:
@@ -136,11 +138,12 @@ def segment_prompt(profile: Profile, paper: Paper, pick: Pick, text: str, method
                    index: int, total: int, previous: Segment | None, words: int,
                    cfg: ScriptCfg, anchors: list[Anchor] | None = None,
                    known: list[str] | None = None) -> str:
-    explains, doubts = roles(cfg, index)
+    explains, doubts, *asks = roles(cfg, index)
     lines = [
         "# Task",
         f"Write the segment about the paper below. This is paper {index} of {total}.",
-        f"{explains} EXPLAINS this paper; {doubts} is the SCEPTIC.",
+        f"{explains} EXPLAINS this paper; {doubts} is the SCEPTIC."
+        + "".join(f" {name} is the CANDID one." for name in asks),
         f"Length: about {words} words.",
         "`title`: a short spoken-style chapter title, in French.",
         "",

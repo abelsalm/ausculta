@@ -75,7 +75,9 @@ def build_waveform(clips: list[list[Path]], tts: TtsCfg, script: Script | None =
     placed, starts, t, prev = [], [], 0.0, None
 
     def side(name: str) -> float:
-        return (-pan if speakers.index(name) % 2 == 0 else pan) if len(speakers) > 1 else 0.0
+        # left, right, and the third in the middle
+        return (-pan, pan, 0.0)[speakers.index(name) % 3] if len(speakers) > 1 else 0.0
+
     for si, seg in enumerate(clips):
         if si > 0:
             t += tts.pause_between_sections + rng.uniform(-tts.pause_jitter, tts.pause_jitter)

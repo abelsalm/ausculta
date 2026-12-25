@@ -1,8 +1,10 @@
-"""Compare descriptions of Maya's voice, on a scene with one long turn (where a voice drifts).
+"""Cast the hosts' voices: make one sample per host from its description (config/podcast.yaml),
+then voice a scene where every turn copies these samples, as in the episodes.
 
-    python voice_test.py out 1   → Maya-1.mp3, Maya-1.txt (pitch of each turn)
+    python voice_test.py out A   → set-A.mp3 (the scene), A-<host>.wav (samples), set-A.txt
 """
 
+import gc
 import sys
 import time
 from pathlib import Path
@@ -15,46 +17,75 @@ from ausculta.config import load_podcast
 from ausculta.models import Script, Segment, Turn
 from ausculta.tts import qwen
 
-VOICES = {
-    "1": None,      # as in config/podcast.yaml
-    "2": "Voix de femme française native, environ quarante ans, timbre médium légèrement voilé, "
-         "calme et assurée, accent parisien neutre.",
+# A copied voice also copies the way of speaking of its sample: so the samples are casual talk.
+STYLE = ("Conversation spontanée entre collègues, enregistrée sur le vif, à la pause café. Ton ordinaire, "
+         "intonation peu marquée. Pas de lecture, pas de voix de comédien, de doublage ou de publicité.")
+SAMPLES = {
+    "Jian": "Ouais, alors moi j'ai regardé vite fait hier soir. En fait c'est assez simple, ils prennent les "
+            "mêmes données que d'habitude, et puis ils changent juste la façon de comparer. Bon, je sais pas "
+            "si ça change grand-chose, mais au moins on comprend ce qu'ils font.",
+    "Lewis": "Bah écoute, moi je suis pas complètement convaincu. Enfin, l'idée est bonne, hein, mais ils ont "
+             "regardé trois embryons, et puis c'est tout. Du coup, je sais pas trop ce qu'on peut en dire. Il "
+             "faudrait refaire la manip, je pense.",
+    "Sony": "Ah oui, non mais ça, c'est le truc classique. Tu lances l'analyse, tout a l'air bien, et en fait la "
+            "moitié des cellules sont au mauvais endroit. Moi j'ai passé une semaine là-dessus le mois dernier, "
+            "donc maintenant je vérifie toujours avant.",
 }
+SEEDS = {"A": 100, "B": 200, "C": 300}
 SCENE = [
-    ("Maya", "Bonjour, c'est Maya. Aujourd'hui, on se demande comment une cellule sait où elle se trouve.", ""),
-    ("Prométhée", "Et moi c'est Prométhée. Bonjour. Elle n'a pas de carte, mais elle peut lire ses gènes, un peu "
-                  "comme on lit une adresse.", ""),
-    ("Maya", "Attends… une adresse ? Vraiment ?", "surprise"),
-    ("Prométhée", "Oui, mais une adresse un peu floue. Et ce flou, on sait le mesurer : c'est l'erreur de position.", ""),
-    ("Maya", "D'accord. Alors imagine une gare, photographiée le matin, à midi et le soir. Ce ne sont jamais les "
-             "mêmes voyageurs. Tu veux pourtant deviner les trajets. Il te faut une règle pour relier les photos. "
-             "La plus simple, c'est de choisir les trajets les plus économes. Pour des cellules, c'est pareil : on "
-             "les détruit pour lire leurs gènes, donc on ne revoit jamais la même. On relie alors des populations, "
-             "pas des individus. Et il faut garder en tête que c'est une hypothèse, pas une loi de la biologie.", ""),
-    ("Prométhée", "Voilà. Une hypothèse utile, mais une hypothèse.", ""),
+    ("Jian", "Salut, moi c'est Jian. Je suis avec Lewis et Sony, et aujourd'hui on parle d'un truc tout bête : "
+             "comment une cellule sait où elle est."),
+    ("Lewis", "Salut. Bon, elle a pas de carte, hein. Elle lit ses gènes, un peu comme une adresse."),
+    ("Sony", "Une adresse, genre, vraiment précise ?"),
+    ("Lewis", "Pas toujours. Il y a un flou, et ce flou, on sait le mesurer. C'est l'erreur de position. Si elle "
+              "est petite, la cellule sait bien où elle est."),
+    ("Jian", "Et chez la mouche, c'est assez précis. Avec quatre gènes, on tombe à un pour cent de la longueur de "
+             "l'embryon, donc à peu près une cellule. Mais là, on compare des dizaines d'embryons bien alignés. "
+             "Dans un tissu compliqué, on a une seule coupe, et du coup on sait pas ce qui varie d'un individu à "
+             "l'autre. On peut regarder les cellules voisines à la place, mais c'est pas pareil, parce qu'une "
+             "voisine, elle est déjà un peu ailleurs."),
+    ("Sony", "Ouais, et puis en pratique les voisines, elles sont pas toujours bien segmentées. Moi c'est le "
+             "premier truc que je regarderais."),
+    ("Lewis", "Je suis d'accord avec Sony. Avant de parler de précision, il faut savoir ce qu'on a mesuré."),
+    ("Jian", "Oui. Donc on garde l'idée, mais on fait attention à ce qu'on appelle une répétition."),
 ]
 
 
 def main(out: Path, which: str) -> None:
     out.mkdir(parents=True, exist_ok=True)
     cfg = load_podcast()
-    if VOICES[which]:
-        cfg.script.hosts[0].voice = VOICES[which]
-    script = Script(episode_title="Test", summary="", segments=[
-        Segment(title="Scène", turns=[Turn(speaker=s, text=t, tone=tone) for s, t, tone in SCENE])])
-    voicer, clips, t0 = qwen.Voicer(cfg.tts, cfg.script.hosts), out / "clips", time.monotonic()
+    t0, report, lexicon = time.monotonic(), [], qwen.load_lexicon()
+    cfg.tts.method, cfg.tts.style = "design", STYLE
+    voicer = qwen.Voicer(cfg.tts, cfg.script.hosts)
+    for h in cfg.script.hosts:
+        h.seed = SEEDS[which]
+        audio, sr = voicer._piece(h.name, SAMPLES[h.name], "")     # in one go: one voice
+        path = out / f"{which}-{h.name}.wav"
+        sf.write(path, audio, sr)
+        h.sample, h.sample_text = str(path.resolve()), SAMPLES[h.name]
+        report.append(f"sample {h.name}: {len(audio) / sr:.1f} s, {qwen.median_pitch(audio, sr) or 0:.0f} Hz")
+        print(report[-1], flush=True)
+    del voicer
+    gc.collect()
+
+    cfg.tts.method = "clone"
+    voicer, clips, speech = qwen.Voicer(cfg.tts, cfg.script.hosts), out / "clips", 0.0
     clips.mkdir(exist_ok=True)
-    report, speech = [cfg.script.hosts[0].voice], 0.0
+    script = Script(episode_title="Test", summary="", segments=[
+        Segment(title="Scène", turns=[Turn(speaker=s, text=t) for s, t in SCENE])])
     for line in qwen.lines(script):
-        audio, sr = voicer.say(line.turn.speaker, line.turn.text, line.turn.tone)
+        audio, sr = voicer.say(line.turn.speaker, qwen.spoken(line.turn.text, lexicon))
         sf.write(clips / line.name, audio, sr)
         speech += len(audio) / sr
-        report.append(f"{line.turn.speaker}: {len(audio) / sr:.1f} s, {qwen.median_pitch(audio, sr) or 0:.0f} Hz")
+        like = " ".join(f"{h.name} {voicer.likeness(h.name, audio, sr):.2f}" for h in cfg.script.hosts)
+        report.append(f"{line.turn.speaker}: {len(audio) / sr:.1f} s, {qwen.median_pitch(audio, sr) or 0:.0f} Hz, "
+                      f"like {like}")
         print(report[-1], flush=True)
-    report.append(f"{speech:.0f} s of speech in {(time.monotonic() - t0) / 60:.1f} min")
     wave, _ = build_waveform(qwen.clip_paths(script, clips), cfg.tts, script, cfg.audio)
-    sf.write(out / f"Maya-{which}.mp3", np.clip(wave, -1, 1), cfg.tts.sample_rate)
-    (out / f"Maya-{which}.txt").write_text("\n".join(report) + "\n")
+    sf.write(out / f"set-{which}.mp3", np.clip(wave, -1, 1), cfg.tts.sample_rate)
+    report.append(f"{speech:.0f} s of speech, {script.word_count() / (len(wave) / cfg.tts.sample_rate) * 60:.0f} "
+                  f"words per minute, {(time.monotonic() - t0) / 60:.1f} min in all")
+    (out / f"set-{which}.txt").write_text("\n".join(report) + "\n")
 
 
 if __name__ == "__main__":

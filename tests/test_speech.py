@@ -128,7 +128,7 @@ def test_say_retries_a_clip_of_absurd_length():
         return np.zeros(int(next(lengths) * 1000)), 1000
 
     v._once = once
-    assert len(v.say("Maya", "x" * 150)[0]) == 10_000 and seeds[1] == seeds[0] + 1
+    assert len(v.say("Jian", "x" * 150)[0]) == 10_000 and seeds[1] == seeds[0] + 1
 
 
 def test_tone_is_only_added_when_asked():
@@ -136,7 +136,7 @@ def test_tone_is_only_added_when_asked():
     cfg = load_podcast()
     v = object.__new__(qwen.Voicer)
     v.cfg, v.hosts = cfg.tts, {h.name: h for h in cfg.script.hosts}
-    assert "Ici" not in v.instruct("Maya", "") and "amusée" in v.instruct("Maya", "amusée")
+    assert "Ici" not in v.instruct("Jian", "") and "amusée" in v.instruct("Jian", "amusée")
 
 
 def _hum(hz, seconds, sr=24000):
@@ -156,7 +156,7 @@ def test_say_rejects_a_voice_that_is_not_the_hosts():
     v = object.__new__(qwen.Voicer)
     v.cfg, v.hosts, takes = cfg.tts, {h.name: h for h in cfg.script.hosts}, iter([110, 112, 215])
     v._once = lambda *a: (_hum(next(takes), 10), 24000)
-    assert abs(qwen.median_pitch(v.say("Maya", "x" * 150)[0], 24000) - 215) < 10
+    assert abs(qwen.median_pitch(v.say("Jian", "x" * 150)[0], 24000) - 215) < 10
 
 
 def test_long_turns_are_cut_between_sentences():
@@ -173,6 +173,28 @@ def test_each_piece_is_checked():
     v.cfg, v.hosts, takes = cfg.tts, {h.name: h for h in cfg.script.hosts}, iter([200, 110, 205])
     v._once = lambda host, text, *a: (_hum(next(takes), len(text) / qwen.CHARS_PER_S), 24000)
     text = "Une phrase qui dure un peu, pour voir ce que cela donne au bout du compte. " * 5
-    audio, sr = v.say("Maya", text.strip())
+    audio, sr = v.say("Jian", text.strip())
     half = len(audio) // 2
     assert all(190 < qwen.median_pitch(x, sr) < 215 for x in (audio[:half], audio[half:]))
+
+
+def test_a_copied_voice_must_be_like_its_sample():
+    from ausculta.config import load_podcast
+    cfg = load_podcast()
+    cfg.tts.method, cfg.tts.min_likeness = "clone", 0.8
+    v = object.__new__(qwen.Voicer)
+    v.cfg, v.hosts, takes = cfg.tts, {h.name: h for h in cfg.script.hosts}, iter([200, 201, 202])
+    v._once = lambda *a: (_hum(next(takes), 10), 24000)
+    likes = iter([0.5, 0.9])
+    v.likeness = lambda *a: next(likes)
+    assert 200 <= qwen.median_pitch(v.say("Jian", "x" * 150)[0], 24000) and next(takes) == 202
+
+
+def test_three_hosts_left_right_middle(tmp_path: Path):
+    p = tmp_path / "x.wav"
+    sf.write(p, np.ones(1000, dtype=np.float32), 1000)
+    script = Script(episode_title="t", summary="s", segments=[Segment(title="S", turns=[
+        Turn(speaker=n, text="Une phrase assez longue pour ne pas compter.") for n in "ABC"])])
+    wave, _ = build_waveform([[p] * 3], TtsCfg(sample_rate=1000, pause_jitter=0.0), script, AudioCfg(stereo_pan=0.5))
+    left, right = wave[[100, 1500, -100], 0], wave[[100, 1500, -100], 1]
+    assert left[0] > right[0] and left[1] < right[1] and abs(left[2] - right[2]) < 1e-6

@@ -70,24 +70,34 @@ script:
   # Longer papers (references removed) are shortened: supplement first, then methods.
   max_words_per_paper_input: 16000
   hosts:
-    # `voice` describes the voice to Qwen3-TTS, in French. `role`: who the host is, for the script.
-    - name: Maya
+    # `role`: who the host is, for the script. `sample`: the recording every turn copies, with its
+    # exact words (made once from `voice` by the *voice test* workflow, then chosen by ear).
+    # `pitch`: Hz; a passage outside is made again.
+    - name: Jian
       voice: >-
-        Voix de femme française native, environ quarante-cinq ans, voix mûre et posée, timbre
-        grave et chaleureux, accent parisien neutre.
-      pitch: [160, 240]   # Hz; a passage outside is made again
+        Voix de femme française native, environ quarante ans, voix mûre, timbre plutôt grave et
+        chaleureux, accent parisien neutre.
+      pitch: [150, 240]
       role: >-
-        venue des maths appliquées et du machine learning. Précise, curieuse, elle aime les
-        modèles simples et les bonnes comparaisons, et se méfie des gros modèles opaques.
-    - name: Prométhée
+        une femme, venue des maths appliquées et du machine learning. Précise, curieuse, elle aime
+        les modèles simples et les bonnes comparaisons, et se méfie des gros modèles opaques.
+    - name: Lewis
       voice: >-
-        Voix d'homme français natif, environ quarante ans, timbre grave et doux, accent
-        parisien neutre.
-      pitch: [70, 145]
-      seed: 1117          # the voice he had under his first name, Leo
+        Voix d'homme français natif, environ cinquante ans, timbre grave et un peu rocailleux,
+        débit tranquille, accent parisien neutre.
+      pitch: [70, 125]
       role: >-
-        biologiste du développement. Il pense d'abord à l'embryon et à l'expérience, demande ce
-        qui a vraiment été mesuré, et ne se laisse pas impressionner par un joli score.
+        un homme, biologiste du développement. Il pense d'abord à l'embryon et à l'expérience,
+        demande ce qui a vraiment été mesuré, et ne se laisse pas impressionner par un joli score.
+    - name: Sony
+      voice: >-
+        Voix d'homme français natif, environ trente ans, timbre clair et léger, débit vif et
+        décontracté, accent parisien neutre.
+      pitch: [105, 180]
+      role: >-
+        un homme, il produit et nettoie des données de transcriptomique spatiale. Concret, un peu
+        blagueur, il veut savoir comment ça marche en pratique et n'a pas peur des questions
+        simples.
 
 tts:
   # design = voices described in words, with tone directions; clone = one fixed sample per host.

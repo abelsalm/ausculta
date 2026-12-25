@@ -1,5 +1,5 @@
-# Hear the hosts' voices without making an episode: a short scene with each description of Maya's
-# voice listed in voice_test.py. No Claude call. Results on the `voice-test` release.
+# Hear the hosts' voices without making an episode: three sets of voices for the hosts, each heard in
+# a short scene (voice_test.py). No Claude call. Results on the `voice-test` release.
 # Started by hand, or by a push that changes the test on a working branch.
 
 name: voice test
@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        voice: [1, 2]
+        voice: [A, B, C]
     env:
       HF_HUB_DISABLE_PROGRESS_BARS: "1"
       PYTHONUNBUFFERED: "1"
@@ -43,4 +43,4 @@ jobs:
         run: |
           gh release view voice-test > /dev/null 2>&1 || gh release create voice-test --prerelease --latest=false \
             --title "Voice test" --notes "Short scenes to choose the voices."
-          gh release upload voice-test out/*.mp3 out/*.txt --clobber
+          gh release upload voice-test out/*.mp3 out/*.wav out/*.txt --clobber
