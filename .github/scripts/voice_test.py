@@ -1,7 +1,7 @@
 """Cast the hosts' voices: make one sample per host from its description (config/podcast.yaml),
 then voice a scene where every turn copies these samples, as in the episodes.
 
-    python voice_test.py out A   → set-A.mp3 (the scene), A-<host>.wav (samples), set-A.txt
+    python voice_test.py out D   → set-D.mp3 (the scene), D-<host>.wav (samples), set-D.txt
 """
 
 import gc
@@ -31,7 +31,9 @@ SAMPLES = {
             "moitié des cellules sont au mauvais endroit. Moi j'ai passé une semaine là-dessus le mois dernier, "
             "donc maintenant je vérifie toujours avant.",
 }
-SEEDS = {"A": 100, "B": 200, "C": 300}
+SEEDS = {"D": 200, "E": 400, "F": 500}
+# Hz, tighter than in the episodes: three voices that are easy to tell apart.
+SAMPLE_PITCH = {"Jian": (165, 220), "Lewis": (75, 118), "Sony": (128, 175)}
 SCENE = [
     ("Jian", "Salut, moi c'est Jian. Je suis avec Lewis et Sony, et aujourd'hui on parle d'un truc tout bête : "
              "comment une cellule sait où elle est."),
@@ -58,10 +60,11 @@ def main(out: Path, which: str) -> None:
     cfg.tts.method, cfg.tts.style = "design", STYLE
     voicer = qwen.Voicer(cfg.tts, cfg.script.hosts)
     for h in cfg.script.hosts:
-        h.seed = SEEDS[which]
+        h.seed, usual, h.pitch = SEEDS[which], h.pitch, SAMPLE_PITCH[h.name]
         audio, sr = voicer._piece(h.name, SAMPLES[h.name], "")     # in one go: one voice
         path = out / f"{which}-{h.name}.wav"
         sf.write(path, audio, sr)
+        h.pitch = usual
         h.sample, h.sample_text = str(path.resolve()), SAMPLES[h.name]
         report.append(f"sample {h.name}: {len(audio) / sr:.1f} s, {qwen.median_pitch(audio, sr) or 0:.0f} Hz")
         print(report[-1], flush=True)

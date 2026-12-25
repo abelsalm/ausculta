@@ -75,24 +75,24 @@ script:
     # `pitch`: Hz; a passage outside is made again.
     - name: Jian
       voice: >-
-        Voix de femme française native, environ quarante ans, voix mûre, timbre plutôt grave et
-        chaleureux, accent parisien neutre.
+        Voix de femme française native, environ cinquante ans, voix mûre et posée, timbre
+        plutôt grave et chaleureux, débit tranquille, accent parisien neutre.
       pitch: [150, 240]
       role: >-
         une femme, venue des maths appliquées et du machine learning. Précise, curieuse, elle aime
         les modèles simples et les bonnes comparaisons, et se méfie des gros modèles opaques.
     - name: Lewis
       voice: >-
-        Voix d'homme français natif, environ cinquante ans, timbre grave et un peu rocailleux,
-        débit tranquille, accent parisien neutre.
+        Voix d'homme français natif, environ soixante-dix ans, voix âgée mais ferme, grave,
+        un peu usée et rocailleuse, chaleureuse, débit tranquille, accent parisien neutre.
       pitch: [70, 125]
       role: >-
         un homme, biologiste du développement. Il pense d'abord à l'embryon et à l'expérience,
         demande ce qui a vraiment été mesuré, et ne se laisse pas impressionner par un joli score.
     - name: Sony
       voice: >-
-        Voix d'homme français natif, environ trente ans, timbre clair et léger, débit vif et
-        décontracté, accent parisien neutre.
+        Voix d'homme français natif, environ quarante-cinq ans, voix mûre, timbre médium
+        et clair, débit tranquille et décontracté, accent parisien neutre.
       pitch: [105, 180]
       role: >-
         un homme, il produit et nettoie des données de transcriptomique spatiale. Concret, un peu
