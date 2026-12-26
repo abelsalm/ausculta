@@ -64,7 +64,7 @@ script:
   min_paper_minutes: 3
   max_paper_minutes: 9
   max_abstract_minutes: 4.5   # when only the abstract could be read: more would be invented
-  words_per_minute: 150 # spoken rate incl. pauses: target words = minutes × this
+  words_per_minute: 190 # spoken rate incl. pauses: target words = minutes × this
   min_minutes: 17       # warning if the episode ends up outside this range
   max_minutes: 23
   # Longer papers (references removed) are shortened: supplement first, then methods.
@@ -77,7 +77,13 @@ script:
       voice: >-
         Voix de femme française native, environ cinquante ans, voix mûre et posée, timbre
         plutôt grave et chaleureux, débit tranquille, accent parisien neutre.
-      pitch: [150, 240]
+      pitch: [140, 235]
+      sample: config/voices/jian.wav
+      sample_text: >-
+        Ouais, alors moi j'ai regardé vite fait hier soir. En fait c'est assez simple,
+        ils prennent les mêmes données que d'habitude, et puis ils changent juste la
+        façon de comparer. Bon, je sais pas si ça change grand-chose, mais au moins on
+        comprend ce qu'ils font.
       role: >-
         une femme, venue des maths appliquées et du machine learning. Précise, curieuse, elle aime
         les modèles simples et les bonnes comparaisons, et se méfie des gros modèles opaques.
@@ -85,7 +91,12 @@ script:
       voice: >-
         Voix d'homme français natif, environ soixante-dix ans, voix âgée mais ferme, grave,
         un peu usée et rocailleuse, chaleureuse, débit tranquille, accent parisien neutre.
-      pitch: [70, 125]
+      pitch: [62, 118]
+      sample: config/voices/lewis.wav
+      sample_text: >-
+        Bah écoute, moi je suis pas complètement convaincu. Enfin, l'idée est bonne,
+        hein, mais ils ont regardé trois embryons, et puis c'est tout. Du coup, je sais
+        pas trop ce qu'on peut en dire. Il faudrait refaire la manip, je pense.
       role: >-
         un homme, biologiste du développement. Il pense d'abord à l'embryon et à l'expérience,
         demande ce qui a vraiment été mesuré, et ne se laisse pas impressionner par un joli score.
@@ -94,6 +105,12 @@ script:
         Voix d'homme français natif, environ quarante-cinq ans, voix mûre, timbre médium
         et clair, débit tranquille et décontracté, accent parisien neutre.
       pitch: [105, 180]
+      sample: config/voices/sony.wav
+      sample_text: >-
+        Ah oui, non mais ça, c'est le truc classique. Tu lances l'analyse, tout a l'air
+        bien, et en fait la moitié des cellules sont au mauvais endroit. Moi j'ai passé
+        une semaine là-dessus le mois dernier, donc maintenant je vérifie toujours
+        avant.
       role: >-
         un homme, il produit et nettoie des données de transcriptomique spatiale. Concret, un peu
         blagueur, il veut savoir comment ça marche en pratique et n'a pas peur des questions
@@ -101,7 +118,8 @@ script:
 
 tts:
   # design = voices described in words, with tone directions; clone = one fixed sample per host.
-  method: design
+  method: clone
+  min_likeness: 0.97   # clone: a passage less like the sample (1 = same voice) is made again
   language: French
   style: >-
     Ton naturel et posé de conversation dans un podcast, intonation sobre, sans surjouer.

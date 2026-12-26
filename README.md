@@ -122,15 +122,16 @@ Zotero is closed); `zotero.enabled: false` turns anchors off.
    writer, who reads the full paper, keeps at most one genuine link.
 6. **script**, in French. 20 minutes are shared by relevance: scores 9/9/9 give 6/6/6 minutes,
    9/7/5 give 9/6/3 (at most 4.5 for a paper read only from its abstract). For each paper Claude Sonnet first makes a teaching plan (one idea, at most 3
-   notions, one concrete example, one doubt), then the conversation: one host explains, the other
-   is a sceptic, and they swap. A *test listener* (Claude Haiku), who hears only the conversation,
+   notions, one concrete example, one doubt), then the conversation: one host explains, another
+   is a sceptic, the third asks the simple questions, and they swap. A *test listener* (Claude Haiku), who hears only the conversation,
    retells it and says where they got lost; the unclear turns are then rewritten, once. Notions
    explained in an earlier episode are only recalled.
-7. **tts**: Qwen3-TTS 1.7B voices each turn, with an optional light tone direction. The hosts'
-   voices are described in words (`method: design`) or copied from one sample each (`clone`). It
-   is slow on CPU, so 12 machines share the turns. A clip of absurd length, or whose pitch is not
-   the host's, is made again. Long turns are voiced a few sentences at a time, because the voice drifts in one go.
-8. **assemble**: pauses that depend on context, hosts panned left/right, a generated background
+7. **tts**: Qwen3-TTS 1.7B voices each turn by copying one fixed recording per host
+   (`config/voices/`, `method: clone`), so that a host keeps the same voice on all machines.
+   (`method: design` makes a voice from a description, but a slightly different one at every
+   turn.) It is slow on CPU, so 12 machines share the turns. A clip of absurd length, or that is
+   not like the host's voice, is made again. Long turns are voiced a few sentences at a time.
+8. **assemble**: pauses that depend on context, hosts panned left/right/middle, a generated background
    (room tone, soft noise, a crackling fire), compression, light reverb, −16 LUFS, stereo MP3 with
    one chapter per paper.
 9. **publish** (in GitHub Actions): a release `episode-<podcast id>-<episode id>` with the MP3 and

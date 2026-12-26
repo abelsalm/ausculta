@@ -120,6 +120,7 @@ def test_synthesize_resumes_and_parts_complete_each_other(tmp_path, monkeypatch)
 def test_say_retries_a_clip_of_absurd_length():
     from ausculta.config import load_podcast
     cfg = load_podcast()
+    cfg.tts.method = "design"
     v = object.__new__(qwen.Voicer)
     v.cfg, v.hosts, lengths, seeds = cfg.tts, {h.name: h for h in cfg.script.hosts}, iter([40.0, 10.0]), []
 
@@ -134,6 +135,7 @@ def test_say_retries_a_clip_of_absurd_length():
 def test_tone_is_only_added_when_asked():
     from ausculta.config import load_podcast
     cfg = load_podcast()
+    cfg.tts.method = "design"
     v = object.__new__(qwen.Voicer)
     v.cfg, v.hosts = cfg.tts, {h.name: h for h in cfg.script.hosts}
     assert "Ici" not in v.instruct("Jian", "") and "amusée" in v.instruct("Jian", "amusée")
@@ -153,6 +155,7 @@ def test_median_pitch():
 def test_say_rejects_a_voice_that_is_not_the_hosts():
     from ausculta.config import load_podcast
     cfg = load_podcast()
+    cfg.tts.method = "design"
     v = object.__new__(qwen.Voicer)
     v.cfg, v.hosts, takes = cfg.tts, {h.name: h for h in cfg.script.hosts}, iter([110, 112, 215])
     v._once = lambda *a: (_hum(next(takes), 10), 24000)
@@ -169,6 +172,7 @@ def test_long_turns_are_cut_between_sentences():
 def test_each_piece_is_checked():
     from ausculta.config import load_podcast
     cfg = load_podcast()
+    cfg.tts.method = "design"
     v = object.__new__(qwen.Voicer)
     v.cfg, v.hosts, takes = cfg.tts, {h.name: h for h in cfg.script.hosts}, iter([200, 110, 205])
     v._once = lambda host, text, *a: (_hum(next(takes), len(text) / qwen.CHARS_PER_S), 24000)
@@ -198,3 +202,10 @@ def test_three_hosts_left_right_middle(tmp_path: Path):
     wave, _ = build_waveform([[p] * 3], TtsCfg(sample_rate=1000, pause_jitter=0.0), script, AudioCfg(stereo_pan=0.5))
     left, right = wave[[100, 1500, -100], 0], wave[[100, 1500, -100], 1]
     assert left[0] > right[0] and left[1] < right[1] and abs(left[2] - right[2]) < 1e-6
+
+
+def test_every_host_has_a_recording_in_its_own_pitch():
+    from ausculta.config import REPO_ROOT, load_podcast
+    for h in load_podcast().script.hosts:
+        audio, sr = sf.read(REPO_ROOT / h.sample)
+        assert sr == 24000 and h.sample_text and h.pitch[0] < qwen.median_pitch(audio, sr) < h.pitch[1]

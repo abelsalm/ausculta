@@ -47,6 +47,7 @@ class FakeCall:
 @pytest.fixture
 def cfg():
     c = load_podcast().script
+    c.words_per_minute = 150
     c.refusal_fallback_model = "fallback-model"
     return c
 
