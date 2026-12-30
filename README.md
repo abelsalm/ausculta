@@ -121,8 +121,9 @@ Zotero is closed); `zotero.enabled: false` turns anchors off.
 5. **anchor**: up to 3 close papers of your Zotero library are proposed per pick; the script
    writer, who reads the full paper, keeps at most one genuine link.
 6. **script**, in French. 20 minutes are shared by relevance: scores 9/9/9 give 6/6/6 minutes,
-   9/7/5 give 9/6/3 (at most 4.5 for a paper read only from its abstract). For each paper Claude Sonnet first makes a teaching plan (one idea, at most 3
-   notions, one concrete example, one doubt), then the conversation: one host explains, another
+   9/7/5 give 9/6/3 (at most 4.5 for a paper read only from its abstract). For each paper Claude Sonnet first makes a teaching plan (the big picture, one idea,
+   the steps of the method, at most 3 notions, one doubt), then the conversation, always in the
+   same order: big picture, method step by step, results, assessment. One host explains, another
    is a sceptic, the third asks the simple questions, and they swap. A *test listener* (Claude Haiku), who hears only the conversation,
    retells it and says where they got lost; the unclear turns are then rewritten, once. Notions
    explained in an earlier episode are only recalled.

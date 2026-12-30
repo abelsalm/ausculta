@@ -19,7 +19,7 @@ def _turns(n_words):
     return [{"speaker": "Maya", "text": " ".join(["word"] * n_words), "tone": ""}]
 
 
-PLAN = {"idea": "I", "concepts": [{"name": "Notion", "explanation": "E"}], "example": "X", "doubt": "D"}
+PLAN = {"context": "C", "idea": "I", "steps": ["S"], "concepts": [{"name": "Notion", "explanation": "E"}], "example": "X", "doubt": "D"}
 
 
 class FakeCall:

@@ -44,7 +44,8 @@ def _turns_schema(host_names: list[str]) -> dict:
 def segment_schema(host_names: list[str]) -> dict:
     text = {"type": "string"}
     return _object({
-        "plan": _object({"idea": text,
+        "plan": _object({"context": text, "idea": text,
+                         "steps": {"type": "array", "items": text},
                          "concepts": {"type": "array", "maxItems": MAX_CONCEPTS,
                                       "items": _object({"name": text, "explanation": text})},
                          "example": text, "doubt": text}),
@@ -192,11 +193,11 @@ def wrap_prompt(profile: Profile, segments: list[Segment], episode_date: str,
         "Write the intro and the outro of the episode whose paper segments are below.",
         f"{cfg.hosts[0].name} opens the episode.",
         f"Episode date: {spoken_date(episode_date)}.",
-        f"Intro (about {words * 3 // 5} words): a hook taken from the most striking thing of the "
-        "episode, a quick hello with the hosts' names, then what is coming, as someone would tell "
-        "it to a friend. No list.",
-        f"Outro (about {words * 2 // 5} words): what is worth keeping from today, in the hosts' own "
-        "words, then a short goodbye.",
+        f"Intro (about {words * 3 // 5} words): a quick hello with the hosts' names, then the day's "
+        "papers: for each one, the general question it belongs to and what it brings, in one or two "
+        "plain sentences. No teaser, no suspense; a link between the papers only if it is real.",
+        f"Outro (about {words * 2 // 5} words): for each paper, what it changes in the bigger picture "
+        "of its field, in the hosts' own words, then a short goodbye.",
         "`episode_title`: a short title in French. `summary`: 2–3 sentences of show notes in French.",
         "",
         *_hosts_lines(cfg),
