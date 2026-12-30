@@ -1,0 +1,71 @@
+# Add a finished trial episode to the app's feed, as it is (nothing is made again).
+# Write the number of the run that made the trial in .github/publish-trial, on a working branch.
+# The run's files are kept for 7 days.
+
+name: publish trial
+
+on:
+  push:
+    branches-ignore: [main]
+    paths: [.github/publish-trial]
+
+concurrency:
+  group: ausculta-daily   # never at the same time as a daily episode: both write feed.json
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: |
+          pip install -q numpy scipy soundfile pydantic pyyaml typer
+          pip install -q --no-deps -e .
+      - name: Publish for the app
+        run: |
+          run=$(tr -d '[:space:]' < .github/publish-trial)
+          [[ "$run" =~ ^[0-9]+$ ]] || { echo "::error::.github/publish-trial must hold a run number."; exit 1; }
+          gh run download "$run" -p 'ausculta-*' -D got
+          gh run download "$run" -n script -D got/script
+          EPISODE=$(python -c "import glob, json; print(json.load(open(glob.glob('got/ausculta-*/episode.json')[0]))['episode'])")
+          dir="data/episodes/$EPISODE"
+          mkdir -p "$dir"
+          cp got/ausculta-*/* got/script/* "$dir/"
+          .github/scripts/get-feed.sh
+          cp feed/history.json data/history.json
+          python - "$EPISODE" <<'PY'
+          import json, sys
+          from ausculta import history
+          from ausculta.config import load_podcast
+          episode = sys.argv[1]
+          podcast = load_podcast().id
+          feed = json.load(open("feed/feed.json"))
+          if any((e["podcast"], e["episode"]) == (podcast, episode) for e in feed["episodes"]):
+              sys.exit(f"::error::Episode {episode} is already in the feed.")
+          read = lambda name: json.load(open(f"data/episodes/{episode}/{name}.json"))
+          meta, script = read("episode"), read("script")
+          history.save(history.add(history.load(), history.entry(
+              podcast, episode, meta["title"], meta["papers"], read("ranked")["top"],
+              [c for s in script["segments"] for c in s.get("concepts") or []])))
+          PY
+          podcast=$(python -c "from ausculta.config import load_podcast; print(load_podcast().id)")
+          tag="episode-$podcast-$EPISODE"
+          ausculta publish --episode "$EPISODE" --feed feed/feed.json \
+            --base-url "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag"
+          title=$(python -c "import json, sys; print(json.load(open(sys.argv[1]))['title'])" "$dir/episode.json")
+          gh release view "$tag" > /dev/null 2>&1 || gh release create "$tag" --latest=false \
+            --title "$EPISODE · $title" --notes "Episode of $EPISODE ($podcast). Listen in the ausculta iOS app."
+          gh release upload "$tag" "$dir/episode.mp3" "$dir/publish/transcript.json" "$dir/publish/entry.json" --clobber
+          gh release upload feed data/history.json --clobber
+          gh release upload feed feed/feed.json --clobber
+          echo "Published $tag"

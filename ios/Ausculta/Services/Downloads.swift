@@ -2,8 +2,9 @@ import Foundation
 import Observation
 
 /// Downloads episode MP3s to the phone (Application Support/episodes), with progress, so they
-/// play offline. The latest episode of every topic is downloaded as soon as the feed shows it;
-/// older files are removed (`keepPerPodcast`).
+/// play offline. As soon as the feed shows them, the latest episode of every topic is downloaded,
+/// and the recent ones not played yet (days when the app was not opened); older files are
+/// removed (`keepPerPodcast`).
 @Observable
 final class Downloads {
     enum State: Equatable {
@@ -68,12 +69,18 @@ final class Downloads {
         task.resume()
     }
 
-    /// Download the newest episode of each topic, and delete old files.
+    /// Among the recent episodes (newest first), those before the latest that were not played to the end.
+    static func missed(in episodes: [Episode]) -> [Episode] {
+        episodes.prefix(keepPerPodcast).dropFirst().filter { !ListeningProgress.isFinished($0) }
+    }
+
+    /// Download the newest episode of each topic and the missed ones, and delete old files.
     func sync(with store: FeedStore) {
         var keep = Set<String>()
         for podcast in store.podcasts {
             let episodes = store.episodes(of: podcast)
             if let latest = episodes.first { download(latest) }
+            Self.missed(in: episodes).forEach(download)
             keep.formUnion(episodes.prefix(Self.keepPerPodcast).map { Self.fileURL(for: $0).lastPathComponent })
         }
         guard let files = try? FileManager.default.contentsOfDirectory(atPath: Self.folder.path) else { return }

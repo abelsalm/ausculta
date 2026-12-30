@@ -163,7 +163,9 @@ system prompt, no tools, no saved session, JSON output. `ausculta usage` shows t
   and it remembers where you stopped in each episode.
 - **Downloads**: a new episode is downloaded to the phone (~12 MB) and plays offline. While it
   downloads, the episode sits under a pink fog with the logo on top, coloured in from left to
-  right as the download advances. The 5 latest episodes of each topic are kept.
+  right as the download advances. The 5 latest episodes of each topic are kept, and those you
+  have not played are downloaded too (after a few days without opening the app) and listed on the
+  Today page.
 - **New episode** (the **+** button): starts a run on GitHub and shows how far it is. If the day
   already has an episode, the new one uses other papers. The same action exists in Shortcuts, for a
   morning automation. The GitHub token stays in the iPhone's Keychain.
@@ -239,10 +241,12 @@ Every stage writes to `data/episodes/<episode>/` and is **skipped if its output 
 ausculta/
 ├── .github/
 │   ├── workflows/          daily.yml (plan → write → voice ×12 → episode), ratings.yml (saves the
-│   │                       app's ratings), voice-test.yml, app-check.yml (compiles the app).
+│   │                       app's ratings), voice-test.yml, app-check.yml (compiles the app),
+│   │                       publish-trial.yml (adds a finished trial to the app's feed).
 │   ├── scripts/            get-feed.sh (downloads the published feed, history and ratings),
 │   │                       voice_test.py (the two voice methods on a short scene).
-│   └── trial               Change it on a branch to make a trial episode.
+│   ├── trial               Change it on a branch to make a trial episode.
+│   └── publish-trial       Put a trial's run number in it (on a branch) to add that trial to the app.
 ├── config/
 │   ├── profile.yaml        Your research profile: interests, topics, categories, key papers, boosts.
 │   └── podcast.yaml        One podcast: id/topic for the app, sources, models, length, hosts

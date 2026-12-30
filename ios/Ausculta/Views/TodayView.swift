@@ -20,7 +20,7 @@ struct TodayView: View {
                         topic(podcast)
                     }
                 } else if let episode = store.latest {
-                    EpisodeContent(episode: episode)
+                    EpisodeContent(episode: episode, missed: Downloads.missed(in: store.episodes))
                 } else {
                     empty
                 }
@@ -46,7 +46,7 @@ struct TodayView: View {
         return TopicSection(podcast: podcast, page: "today",
                             subtitle: latest.map { "Latest: \(Fmt.relativeDay($0))" } ?? "No episode yet") {
             if let latest {
-                EpisodeContent(episode: latest)
+                EpisodeContent(episode: latest, missed: Downloads.missed(in: store.episodes(of: podcast)))
             }
         } folded: {
             if let latest {

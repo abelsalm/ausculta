@@ -23,6 +23,8 @@ struct EpisodeContent: View {
     @Environment(FeedStore.self) private var store
     let episode: Episode
     var showTopic = false
+    /// Earlier episodes not played yet, listed under the play button (Today page).
+    var missed: [Episode] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 26) {
@@ -31,6 +33,12 @@ struct EpisodeContent: View {
                 PlayButton(episode: episode)
             }
             .downloadFog(episode)
+            if !missed.isEmpty {
+                VStack(alignment: .leading, spacing: 12) {
+                    SectionTitle("Not played yet")
+                    EpisodeList(episodes: missed)
+                }
+            }
             papers
             chapters
             more
