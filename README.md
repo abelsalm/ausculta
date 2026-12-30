@@ -110,7 +110,8 @@ Zotero is closed); `zotero.enabled: false` turns anchors off.
    each topic of your profile always get in. Papers picked in an earlier episode are left out, and
    so is the whole top 10 of the day's other episodes (`data/history.json`). 60 papers go on.
 3. **rerank**: Claude Haiku scores those 60 abstracts on each of your topics separately, then
-   overall (excellent for one topic is enough), knowing your past ratings. It picks the 3 best with
+   overall (what you can reuse first: method, model, theory, benchmark, dataset; then closeness to
+   expression in space), knowing your past ratings. It picks the 3 best with
    *why it matters to you*, and summarises the day's top 10 (why chosen, or why not), in French.
 4. **fulltext**: the picks' full text (arXiv HTML with LaTeX math, or PDF; bioRxiv PDF), without
    references, page banners and line numbers. Above 16,000 words the supplement is cut first, then
